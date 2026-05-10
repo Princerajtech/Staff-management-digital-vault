@@ -1,0 +1,73 @@
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
+import { ShieldCheck, LayoutDashboard, UserPlus, Users, UserCheck, UserX, Archive, Trash2, KeySquare, LogOut, BadgeCheck } from "lucide-react";
+
+const items = [
+  { to: "/", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "nav-dashboard" },
+  { to: "/add-staff", label: "Add Staff", icon: UserPlus, testid: "nav-add-staff" },
+  { to: "/records", label: "Staff Records", icon: Users, testid: "nav-records" },
+  { to: "/records/active", label: "Active Staff", icon: UserCheck, testid: "nav-active" },
+  { to: "/records/inactive", label: "Inactive Staff", icon: UserX, testid: "nav-inactive" },
+  { to: "/backup", label: "Data Backup", icon: Archive, testid: "nav-backup" },
+  { to: "/recycle-bin", label: "Recycle Bin", icon: Trash2, testid: "nav-recycle" },
+  { to: "/users", label: "User Control", icon: KeySquare, testid: "nav-users" },
+];
+
+export default function AppShell() {
+  const { user, logout } = useAuth();
+  const nav = useNavigate();
+
+  return (
+    <div className="min-h-screen bg-[#f5f7fa]">
+      <aside className="fixed left-0 top-0 h-screen w-[260px] text-white flex flex-col z-30"
+             style={{ background: "linear-gradient(180deg, #1a3c5a 0%, #0e2236 100%)" }}
+             data-testid="sidebar">
+        <div className="p-5 border-b border-white/10">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 backdrop-blur flex items-center justify-center">
+              <ShieldCheck className="w-6 h-6 text-amber-300" />
+            </div>
+            <div>
+              <div className="text-[10px] tracking-[0.25em] uppercase text-amber-200/80">Gardenia</div>
+              <div className="font-display font-extrabold text-lg leading-tight">Digital Vault</div>
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+          <div className="px-3 mt-3 mb-2 text-[10px] tracking-[0.3em] uppercase text-white/40">Workspace</div>
+          {items.map(({ to, end, label, icon: Icon, testid }) => (
+            <NavLink key={to} to={to} end={end}
+                     className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+                     data-testid={testid}>
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="p-4 border-t border-white/10">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-9 h-9 rounded-full bg-amber-400/20 border border-amber-300/40 flex items-center justify-center">
+              <BadgeCheck className="w-4 h-4 text-amber-300" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold truncate">{user?.name}</div>
+              <div className="text-[11px] text-white/50 truncate uppercase tracking-wider">{user?.role}</div>
+            </div>
+          </div>
+          <button onClick={async () => { await logout(); nav("/login"); }}
+                  className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-sm transition"
+                  data-testid="logout-btn">
+            <LogOut className="w-4 h-4" /> Logout
+          </button>
+          <div className="mt-3 text-[9px] text-white/35 text-center tracking-[0.25em]">PR TECH SRIJAN</div>
+        </div>
+      </aside>
+
+      <main className="ml-[260px] min-h-screen overflow-x-hidden">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

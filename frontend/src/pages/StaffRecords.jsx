@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import api, { fileUrl, formatApiError } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Search, Edit3, Trash2, Printer, FileText, UserCheck, UserX } from "lucide-react";
+import { toast } from "sonner";
+
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+export default function StaffRecords({ filter = "all" }) {
+  const [items, setItems] = useState([]);
+  const [search, setSearch] = useState("");
+  const [branch, setBranch] = useState("all");
+  const [loading, setLoading] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const params = {};
+      if (filter !== "all") params.status = filter;
+      if (branch !== "all") params.branch = branch;
+      if (search) params.search = search;
+      const { data } = await api.get("/staff", { params });
+      setItems(data);
+    } catch (e) {
+      toast.error(formatApiError(e.response?.data?.detail));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [filter, branch]);
+
+  const onDelete = async (id) => {
+    if (!window.confirm("Move this staff to Recycle Bin?")) return;
+    try {
+      await api.delete(`/staff/${id}`);
+      toast.success("Moved to Recycle Bin");
+      load();
+    } catch (e) {
+      toast.error(formatApiError(e.response?.data?.detail));
+    }
+  };
+
+  const title = filter === "active" ? "Active Staff" : filter === "inactive" ? "Inactive Staff" : "All Staff Records";
+  const subtitle = filter === "active" ? "Currently working at the school" : filter === "inactive" ? "Have left the school" : "Complete staff directory with filters";
+
+  return (
+    <div className="p-8 md:p-10 max-w-[1400px]" data-testid="staff-records-page">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
+        <div>
+          <div className="text-[11px] tracking-[0.3em] uppercase text-[#1a3c5a]/70 font-semibold">Vault Directory</div>
+          <h1 className="font-display text-4xl md:text-5xl font-black text-[#0f172a] mt-2">{title}</h1>
+          <p className="text-slate-500 mt-2">{subtitle}</p>
+        </div>
+      </div>
+
+      <div className="vault-card p-4 mb-6 flex flex-col md:flex-row gap-3 md:items-center">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input className="pl-9 h-10" placeholder="Search by name…" value={search}
+                 onChange={(e) => setSearch(e.target.value)}
+                 onKeyDown={(e) => e.key === "Enter" && load()}
+                 data-testid="search-input" />
+        </div>
+        <Select value={branch} onValueChange={setBranch}>
+          <SelectTrigger className="w-full md:w-48 h-10" data-testid="filter-branch"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Branches</SelectItem>
+            <SelectItem value="Head">Head Branch</SelectItem>
+            <SelectItem value="New">New Branch</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button onClick={load} className="bg-[#1a3c5a] hover:bg-[#112a40] h-10" data-testid="apply-filters">Apply</Button>
+      </div>
+
+      <div className="vault-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b border-slate-200">
+              <tr className="text-left text-[11px] tracking-[0.18em] uppercase text-slate-600">
+                <th className="p-4">Staff</th>
+                <th className="p-4">Branch</th>
+                <th className="p-4">Class</th>
+                <th className="p-4">Phone</th>
+                <th className="p-4">Status</th>
+                <th className="p-4">Docs</th>
+                <th className="p-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr><td colSpan="7" className="p-8 text-center text-slate-400">Loading…</td></tr>
+              )}
+              {!loading && items.length === 0 && (
+                <tr><td colSpan="7" className="p-10 text-center text-slate-400">
+                  No staff found. <Link to="/add-staff" className="text-[#1a3c5a] font-semibold underline">Add a new one</Link>.
+                </td></tr>
+              )}
+              {items.map((s) => {
+                const docCount = ["aadhaar","pan","passbook","marksheet"].filter((k) => s.documents?.[k]).length;
+                return (
+                  <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50/50" data-testid={`staff-row-${s.id}`}>
+                    <td className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-slate-100 overflow-hidden flex items-center justify-center text-xs font-bold text-[#1a3c5a]">
+                          {s.documents?.photo ? (
+                            <img src={fileUrl(s.documents.photo)} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            (s.full_name || "?").slice(0,1).toUpperCase()
+                          )}
+                        </div>
+                        <div>
+                          <div className="font-semibold text-[#0f172a]">{s.full_name}</div>
+                          <div className="text-xs text-slate-500">{s.email || s.aadhaar_no || "—"}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-4 text-slate-700">{s.branch}</td>
+                    <td className="p-4 text-slate-700">{s.class_assigned || "—"}</td>
+                    <td className="p-4 text-slate-700">{s.phone || "—"}</td>
+                    <td className="p-4">
+                      <span className={`vault-pill ${s.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                        {s.status === "active" ? <UserCheck className="w-3 h-3" /> : <UserX className="w-3 h-3" />}
+                        {cap(s.status)}
+                      </span>
+                    </td>
+                    <td className="p-4">
+                      <span className="vault-pill bg-slate-100 text-slate-700"><FileText className="w-3 h-3" />{docCount}/4</span>
+                    </td>
+                    <td className="p-4">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link to={`/add-staff/${s.id}`} className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Edit" data-testid={`edit-${s.id}`}>
+                          <Edit3 className="w-4 h-4" />
+                        </Link>
+                        <Link to={`/receipt/${s.id}`} target="_blank" className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Print" data-testid={`print-${s.id}`}>
+                          <Printer className="w-4 h-4" />
+                        </Link>
+                        <button onClick={() => onDelete(s.id)} className="p-2 rounded-lg hover:bg-rose-50 text-rose-600" title="Delete" data-testid={`delete-${s.id}`}>
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
