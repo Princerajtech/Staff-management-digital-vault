@@ -40,6 +40,16 @@ Build a Digital Vault ERP for Gardenia Public School: digitalize staff documents
 - **Branding**: "Made with Emergent" badge hidden via CSS, replaced with "MADE WITH PR TECH SRIJAN" pill
 - **Tests**: 41/41 backend + frontend smoke 100% passing
 
+## Iteration 3 (2026-02-10)
+- **Original Documents** simplified to **Marksheet only** (Aadhaar/PAN/Passbook removed); Pending stat uses only `original_docs.marksheet.submitted`
+- **Admin Control Panel** (`/settings`) — edit school name, tagline, logo, login bg image, login title/subtitle
+- **Staff ID Generator** — admin-configurable prefix + next number + zero-padding; auto-increments atomically on staff create
+- **Public branding endpoints** (`/api/public/branding`, `/api/public/files/:id`) — Login page reads custom branding without auth
+- **Form Builder** now lists 17 default fields + 5 default docs as read-only (locked) with custom-add below
+- **Inactive duration** computed from joining → inactive_date (or "present"); shown in Records and Receipt
+- **Print Receipt** updated to include Staff Code, Service Duration, Marksheet original entry
+- **Backup PDF** header now includes Staff Code
+
 ## Backlog (P1)
 - Brute-force lockout on `/api/auth/login` (5 fails / 15 min)
 - Migrate FastAPI startup events → lifespan handlers

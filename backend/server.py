@@ -305,13 +305,9 @@ async def stats(user: dict = Depends(get_current_user)):
     inactive = await db.staff.count_documents({"is_deleted": False, "status": "inactive"})
     deleted = await db.staff.count_documents({"is_deleted": True})
     docs = await db.files.count_documents({"is_deleted": False})
-    # Pending = staff missing original_docs submission for any of 4 types
-    pending = await db.staff.count_documents({"is_deleted": False, "$or": [
-        {"original_docs.aadhaar.submitted": {"$ne": True}},
-        {"original_docs.pan.submitted": {"$ne": True}},
-        {"original_docs.passbook.submitted": {"$ne": True}},
-        {"original_docs.marksheet.submitted": {"$ne": True}},
-    ]})
+    # Pending = staff missing marksheet original
+    pending = await db.staff.count_documents({"is_deleted": False,
+        "original_docs.marksheet.submitted": {"$ne": True}})
     issued = await db.issued_docs.count_documents({"returned": False})
     return {"total_staff": total, "active": active, "inactive": inactive,
             "deleted": deleted, "total_documents": docs, "pending": pending, "issued": issued}
@@ -500,7 +496,7 @@ def _staff_pdf_bytes(s: dict, photo_bytes: Optional[bytes] = None) -> bytes:
             img = RLImage(io.BytesIO(photo_bytes), width=30*mm, height=36*mm)
             head[0].append(img)
         except Exception: pass
-    head[0].append(Paragraph(f"<b>{s.get('full_name','')}</b><br/>{s.get('branch','')} Branch · {s.get('status','')}<br/>ID: {s.get('id','')}", styles["Normal"]))
+    head[0].append(Paragraph(f"<b>{s.get('full_name','')}</b><br/>Staff ID: <b>{s.get('staff_code') or s.get('id','')}</b><br/>{s.get('branch','')} Branch · {s.get('status','')}", styles["Normal"]))
     t = Table(head, colWidths=[35*mm, 130*mm])
     t.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP")]))
     story.append(t); story.append(Spacer(1, 10))
