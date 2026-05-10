@@ -1,21 +1,29 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
-import { ShieldCheck, LayoutDashboard, UserPlus, Users, UserCheck, UserX, Archive, Trash2, KeySquare, LogOut, BadgeCheck } from "lucide-react";
+import { useAuth, hasPerm } from "@/context/AuthContext";
+import { ShieldCheck, LayoutDashboard, UserPlus, Users, UserCheck, UserX, Archive, Trash2, KeySquare, LogOut, BadgeCheck, FileSymlink, History, SlidersHorizontal } from "lucide-react";
 
-const items = [
-  { to: "/", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "nav-dashboard" },
-  { to: "/add-staff", label: "Add Staff", icon: UserPlus, testid: "nav-add-staff" },
-  { to: "/records", label: "Staff Records", icon: Users, testid: "nav-records" },
-  { to: "/records/active", label: "Active Staff", icon: UserCheck, testid: "nav-active" },
-  { to: "/records/inactive", label: "Inactive Staff", icon: UserX, testid: "nav-inactive" },
-  { to: "/backup", label: "Data Backup", icon: Archive, testid: "nav-backup" },
-  { to: "/recycle-bin", label: "Recycle Bin", icon: Trash2, testid: "nav-recycle" },
-  { to: "/users", label: "User Control", icon: KeySquare, testid: "nav-users" },
+const allItems = [
+  { to: "/", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "nav-dashboard", perm: null },
+  { to: "/add-staff", label: "Add Staff", icon: UserPlus, testid: "nav-add-staff", perm: "can_add_staff" },
+  { to: "/records", label: "Staff Records", icon: Users, testid: "nav-records", perm: "can_view_records" },
+  { to: "/records/active", label: "Active Staff", icon: UserCheck, testid: "nav-active", perm: "can_view_records" },
+  { to: "/records/inactive", label: "Inactive Staff", icon: UserX, testid: "nav-inactive", perm: "can_view_records" },
+  { to: "/issued-docs", label: "Issued Docs", icon: FileSymlink, testid: "nav-issued", perm: "can_issue_docs" },
+  { to: "/backup", label: "Data Backup", icon: Archive, testid: "nav-backup", perm: "can_backup" },
+  { to: "/recycle-bin", label: "Recycle Bin", icon: Trash2, testid: "nav-recycle", perm: "can_restore" },
+  { to: "/users", label: "User Control", icon: KeySquare, testid: "nav-users", perm: "can_manage_users", adminOnly: true },
+  { to: "/activity", label: "Activity History", icon: History, testid: "nav-activity", perm: "can_view_activity", adminOnly: true },
+  { to: "/form-builder", label: "Form Builder", icon: SlidersHorizontal, testid: "nav-form-builder", perm: null, adminOnly: true },
 ];
 
 export default function AppShell() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
+  const items = allItems.filter((it) => {
+    if (it.adminOnly) return user?.role === "admin";
+    if (!it.perm) return true;
+    return hasPerm(user, it.perm);
+  });
 
   return (
     <div className="min-h-screen bg-[#f5f7fa]">

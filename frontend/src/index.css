@@ -170,3 +170,47 @@ h1, h2, h3, h4, .font-display {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 5px; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* Hide "Made with Emergent" badge — replaced by PR TECH SRIJAN brand badge */
+a[href*="emergent"][target="_blank"],
+a[href*="emergentagent"],
+[class*="emergent-badge"],
+#emergent-badge,
+.emergent-watermark,
+[data-emergent-badge],
+iframe[src*="emergent"][title*="badge" i],
+div[style*="z-index: 999999"]:has(> a[href*="emergent"]) {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+
+/* Custom PR TECH SRIJAN brand badge */
+.pr-tech-badge {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(135deg, #1a3c5a 0%, #0e2236 100%);
+  color: #fff;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  pointer-events: none;
+}
+.pr-tech-badge .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 10px #f59e0b;
+}
+@media print {
+  .pr-tech-badge { display: none !important; }
+}

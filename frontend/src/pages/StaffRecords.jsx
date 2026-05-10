@@ -4,16 +4,70 @@ import api, { fileUrl, formatApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Edit3, Trash2, Printer, FileText, UserCheck, UserX } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Search, Edit3, Trash2, Printer, FileText, UserCheck, UserX, Eye, FileSymlink } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth, hasPerm } from "@/context/AuthContext";
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+function DocPreviewModal({ open, onClose, staff }) {
+  const [files, setFiles] = useState([]);
+  const [active, setActive] = useState(null);
+
+  useEffect(() => {
+    if (!open || !staff) return;
+    api.get(`/staff/${staff.id}/files`).then((r) => {
+      setFiles(r.data || []);
+      setActive(r.data?.[0] || null);
+    });
+  }, [open, staff]);
+
+  if (!staff) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden" data-testid="doc-preview-modal">
+        <DialogHeader>
+          <DialogTitle className="font-display">{staff.full_name} — Documents</DialogTitle>
+        </DialogHeader>
+        {files.length === 0 ? (
+          <div className="text-center text-slate-500 py-12">No documents uploaded yet.</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 h-[70vh]">
+            <div className="space-y-1 overflow-y-auto pr-2">
+              {files.map((f) => (
+                <button key={f.id} onClick={() => setActive(f)}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm transition ${active?.id === f.id ? "bg-[#1a3c5a] text-white" : "bg-slate-50 hover:bg-slate-100"}`}
+                        data-testid={`preview-tab-${f.doc_type}`}>
+                  <div className="font-semibold truncate">{f.doc_type.replace("extra:", "")}</div>
+                  <div className={`text-[10px] truncate ${active?.id === f.id ? "text-white/70" : "text-slate-500"}`}>{f.original_filename}</div>
+                </button>
+              ))}
+            </div>
+            <div className="bg-slate-50 rounded-lg overflow-hidden flex items-center justify-center">
+              {active ? (
+                active.content_type?.startsWith("image/") ? (
+                  <img src={fileUrl(active.id)} alt="" className="max-h-full max-w-full object-contain" />
+                ) : (
+                  <iframe src={fileUrl(active.id)} title="doc" className="w-full h-full" />
+                )
+              ) : <div className="text-slate-400">Select a document</div>}
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function StaffRecords({ filter = "all" }) {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [branch, setBranch] = useState("all");
   const [loading, setLoading] = useState(false);
+  const [previewStaff, setPreviewStaff] = useState(null);
+  const { user } = useAuth();
 
   const load = async () => {
     setLoading(true);
@@ -26,35 +80,25 @@ export default function StaffRecords({ filter = "all" }) {
       setItems(data);
     } catch (e) {
       toast.error(formatApiError(e.response?.data?.detail));
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [filter, branch]);
 
   const onDelete = async (id) => {
+    if (!hasPerm(user, "can_delete_staff")) { toast.error("Permission Not Granted: Contact Priyanshu Rajput"); return; }
     if (!window.confirm("Move this staff to Recycle Bin?")) return;
-    try {
-      await api.delete(`/staff/${id}`);
-      toast.success("Moved to Recycle Bin");
-      load();
-    } catch (e) {
-      toast.error(formatApiError(e.response?.data?.detail));
-    }
+    try { await api.delete(`/staff/${id}`); toast.success("Moved to Recycle Bin"); load(); }
+    catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
 
   const title = filter === "active" ? "Active Staff" : filter === "inactive" ? "Inactive Staff" : "All Staff Records";
-  const subtitle = filter === "active" ? "Currently working at the school" : filter === "inactive" ? "Have left the school" : "Complete staff directory with filters";
 
   return (
     <div className="p-8 md:p-10 max-w-[1400px]" data-testid="staff-records-page">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
-        <div>
-          <div className="text-[11px] tracking-[0.3em] uppercase text-[#1a3c5a]/70 font-semibold">Vault Directory</div>
-          <h1 className="font-display text-4xl md:text-5xl font-black text-[#0f172a] mt-2">{title}</h1>
-          <p className="text-slate-500 mt-2">{subtitle}</p>
-        </div>
+      <div className="mb-8">
+        <div className="text-[11px] tracking-[0.3em] uppercase text-[#1a3c5a]/70 font-semibold">Vault Directory</div>
+        <h1 className="font-display text-4xl md:text-5xl font-black text-[#0f172a] mt-2">{title}</h1>
       </div>
 
       <div className="vault-card p-4 mb-6 flex flex-col md:flex-row gap-3 md:items-center">
@@ -62,8 +106,7 @@ export default function StaffRecords({ filter = "all" }) {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <Input className="pl-9 h-10" placeholder="Search by name…" value={search}
                  onChange={(e) => setSearch(e.target.value)}
-                 onKeyDown={(e) => e.key === "Enter" && load()}
-                 data-testid="search-input" />
+                 onKeyDown={(e) => e.key === "Enter" && load()} data-testid="search-input" />
         </div>
         <Select value={branch} onValueChange={setBranch}>
           <SelectTrigger className="w-full md:w-48 h-10" data-testid="filter-branch"><SelectValue /></SelectTrigger>
@@ -86,31 +129,28 @@ export default function StaffRecords({ filter = "all" }) {
                 <th className="p-4">Class</th>
                 <th className="p-4">Phone</th>
                 <th className="p-4">Status</th>
+                <th className="p-4">Inactive On</th>
                 <th className="p-4">Docs</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {loading && (
-                <tr><td colSpan="7" className="p-8 text-center text-slate-400">Loading…</td></tr>
-              )}
+              {loading && <tr><td colSpan="8" className="p-8 text-center text-slate-400">Loading…</td></tr>}
               {!loading && items.length === 0 && (
-                <tr><td colSpan="7" className="p-10 text-center text-slate-400">
+                <tr><td colSpan="8" className="p-10 text-center text-slate-400">
                   No staff found. <Link to="/add-staff" className="text-[#1a3c5a] font-semibold underline">Add a new one</Link>.
                 </td></tr>
               )}
               {items.map((s) => {
                 const docCount = ["aadhaar","pan","passbook","marksheet"].filter((k) => s.documents?.[k]).length;
+                const origCount = ["aadhaar","pan","passbook","marksheet"].filter((k) => s.original_docs?.[k]?.submitted).length;
                 return (
                   <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50/50" data-testid={`staff-row-${s.id}`}>
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-slate-100 overflow-hidden flex items-center justify-center text-xs font-bold text-[#1a3c5a]">
-                          {s.documents?.photo ? (
-                            <img src={fileUrl(s.documents.photo)} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            (s.full_name || "?").slice(0,1).toUpperCase()
-                          )}
+                          {s.documents?.photo ? <img src={fileUrl(s.documents.photo)} alt="" className="w-full h-full object-cover" />
+                            : (s.full_name || "?").slice(0,1).toUpperCase()}
                         </div>
                         <div>
                           <div className="font-semibold text-[#0f172a]">{s.full_name}</div>
@@ -127,11 +167,18 @@ export default function StaffRecords({ filter = "all" }) {
                         {cap(s.status)}
                       </span>
                     </td>
+                    <td className="p-4 text-slate-600 text-xs">{s.inactive_date ? s.inactive_date.slice(0,10) : "—"}</td>
                     <td className="p-4">
-                      <span className="vault-pill bg-slate-100 text-slate-700"><FileText className="w-3 h-3" />{docCount}/4</span>
+                      <div className="flex flex-col gap-1">
+                        <span className="vault-pill bg-slate-100 text-slate-700"><FileText className="w-3 h-3" />Scan {docCount}/4</span>
+                        <span className={`vault-pill ${origCount === 4 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}><FileSymlink className="w-3 h-3" />Orig {origCount}/4</span>
+                      </div>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => setPreviewStaff(s)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Preview docs" data-testid={`preview-${s.id}`}>
+                          <Eye className="w-4 h-4" />
+                        </button>
                         <Link to={`/add-staff/${s.id}`} className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Edit" data-testid={`edit-${s.id}`}>
                           <Edit3 className="w-4 h-4" />
                         </Link>
@@ -150,6 +197,8 @@ export default function StaffRecords({ filter = "all" }) {
           </table>
         </div>
       </div>
+
+      <DocPreviewModal open={!!previewStaff} onClose={() => setPreviewStaff(null)} staff={previewStaff} />
     </div>
   );
 }

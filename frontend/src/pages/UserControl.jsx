@@ -18,11 +18,14 @@ const PERM_LABELS = {
   can_backup: "Data Backup",
   can_manage_users: "Manage Users",
   can_restore: "Restore from Bin",
+  can_issue_docs: "Issue Documents",
+  can_view_activity: "View Activity History",
 };
 
 const defaultPerms = {
   can_add_staff: true, can_edit_staff: true, can_delete_staff: false,
-  can_view_records: true, can_backup: false, can_manage_users: false, can_restore: false,
+  can_view_records: true, can_backup: false, can_manage_users: false,
+  can_restore: false, can_issue_docs: false, can_view_activity: false,
 };
 
 export default function UserControl() {
@@ -33,37 +36,21 @@ export default function UserControl() {
   const [form, setForm] = useState({ email: "", name: "", password: "", role: "staff", permissions: defaultPerms });
 
   const load = async () => {
-    try {
-      const { data } = await api.get("/users");
-      setUsers(data);
-    } catch (e) {
-      toast.error(formatApiError(e.response?.data?.detail));
-    }
+    try { const { data } = await api.get("/users"); setUsers(data); }
+    catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
   useEffect(() => { load(); }, []);
 
   if (me?.role !== "admin") {
-    return (
-      <div className="p-10">
-        <div className="vault-card p-12 text-center max-w-md mx-auto">
-          <Shield className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-          <div className="font-display text-xl font-bold">Permission Not Granted</div>
-          <div className="text-sm text-slate-500 mt-2">Contact <strong>Priyanshu Rajput</strong> for admin access.</div>
-        </div>
-      </div>
-    );
+    return <div className="p-10"><div className="vault-card p-12 text-center max-w-md mx-auto">
+      <Shield className="w-10 h-10 text-rose-500 mx-auto mb-3" />
+      <div className="font-display text-xl font-bold">Permission Not Granted</div>
+      <div className="text-sm text-slate-500 mt-2">Contact <strong>Priyanshu Rajput</strong> for admin access.</div>
+    </div></div>;
   }
 
-  const startCreate = () => {
-    setEditing(null);
-    setForm({ email: "", name: "", password: "", role: "staff", permissions: defaultPerms });
-    setOpen(true);
-  };
-  const startEdit = (u) => {
-    setEditing(u);
-    setForm({ email: u.email, name: u.name, password: "", role: u.role, permissions: { ...defaultPerms, ...(u.permissions || {}) } });
-    setOpen(true);
-  };
+  const startCreate = () => { setEditing(null); setForm({ email: "", name: "", password: "", role: "staff", permissions: defaultPerms }); setOpen(true); };
+  const startEdit = (u) => { setEditing(u); setForm({ email: u.email, name: u.name, password: "", role: u.role, permissions: { ...defaultPerms, ...(u.permissions || {}) } }); setOpen(true); };
 
   const save = async () => {
     try {
@@ -77,22 +64,14 @@ export default function UserControl() {
         await api.post("/users", form);
         toast.success("User created");
       }
-      setOpen(false);
-      load();
-    } catch (e) {
-      toast.error(formatApiError(e.response?.data?.detail));
-    }
+      setOpen(false); load();
+    } catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
 
   const remove = async (id) => {
     if (!window.confirm("Delete this user?")) return;
-    try {
-      await api.delete(`/users/${id}`);
-      toast.success("User deleted");
-      load();
-    } catch (e) {
-      toast.error(formatApiError(e.response?.data?.detail));
-    }
+    try { await api.delete(`/users/${id}`); toast.success("User deleted"); load(); }
+    catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
 
   return (
@@ -101,7 +80,7 @@ export default function UserControl() {
         <div>
           <div className="text-[11px] tracking-[0.3em] uppercase text-[#1a3c5a]/70 font-semibold">Access Console</div>
           <h1 className="font-display text-4xl md:text-5xl font-black text-[#0f172a] mt-2">User Control</h1>
-          <p className="text-slate-500 mt-2">Manage who can access what — fine-grained permissions per user.</p>
+          <p className="text-slate-500 mt-2">Fine-grained per-user permissions.</p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
@@ -109,10 +88,8 @@ export default function UserControl() {
               <UserPlus className="w-4 h-4 mr-2" /> Add User
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-xl" data-testid="user-dialog">
-            <DialogHeader>
-              <DialogTitle className="font-display text-2xl">{editing ? "Edit User" : "Add User"}</DialogTitle>
-            </DialogHeader>
+          <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto" data-testid="user-dialog">
+            <DialogHeader><DialogTitle className="font-display text-2xl">{editing ? "Edit User" : "Add User"}</DialogTitle></DialogHeader>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -121,15 +98,13 @@ export default function UserControl() {
                 </div>
                 <div>
                   <Label className="text-xs uppercase tracking-wider text-slate-600">Email</Label>
-                  <Input type="email" value={form.email} disabled={!!editing}
-                         onChange={(e) => setForm({ ...form, email: e.target.value })} data-testid="user-email" />
+                  <Input type="email" value={form.email} disabled={!!editing} onChange={(e) => setForm({ ...form, email: e.target.value })} data-testid="user-email" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label className="text-xs uppercase tracking-wider text-slate-600">{editing ? "New Password (optional)" : "Password"}</Label>
-                  <Input type="password" value={form.password}
-                         onChange={(e) => setForm({ ...form, password: e.target.value })} data-testid="user-password" />
+                  <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} data-testid="user-password" />
                 </div>
                 <div>
                   <Label className="text-xs uppercase tracking-wider text-slate-600">Role</Label>
@@ -148,7 +123,7 @@ export default function UserControl() {
                   {Object.entries(PERM_LABELS).map(([k, label]) => (
                     <label key={k} className="flex items-center justify-between gap-3 text-sm">
                       <span>{label}</span>
-                      <Switch checked={form.permissions[k]}
+                      <Switch checked={!!form.permissions[k]}
                               onCheckedChange={(v) => setForm({ ...form, permissions: { ...form.permissions, [k]: v } })}
                               data-testid={`perm-${k}`} />
                     </label>

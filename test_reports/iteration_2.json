@@ -1,0 +1,31 @@
+{
+  "summary": "Iteration 2 E2E testing — ALL 41 backend pytest tests PASSED (20 existing + 21 new) and ALL critical frontend flows PASSED. Validated: focus-bug fix on AddStaff (typed 37-char string char-by-char, full string captured); permission enforcement (restricted user gets 403 on DELETE /api/staff, /api/backup/zip, /api/activity, /api/issued-docs); sidebar correctly hides nav-users / nav-activity / nav-form-builder for non-admin and hides perm-gated nav-backup / nav-recycle / nav-issued when permissions are false; staff inactive_date auto-set on status->inactive and cleared on ->active; original_docs schema persists with submitted/serial_no/notes; /api/issued-docs full lifecycle (issue/list/return + double-return guard); /api/activity admin-only with action filter; /api/form-config GET (any auth) + PUT (admin-only, 403 for staff); Dashboard 'Issued Documents' stat card renders; Activity History page rendered with 53 logged actions; Form Builder admin page reachable; 'MADE WITH PR TECH SRIJAN' badge visible bottom-right.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/test_iteration2.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py is now ~660 lines and a single file — should be split into routers (auth/staff/files/issued/activity/form_config/users) before the next iteration to keep maintainability.",
+    "Deprecated FastAPI @app.on_event('startup'/'shutdown') still in use — migrate to lifespan handlers.",
+    "CORS allow_origins still defaults to '*' with allow_credentials=True; browsers reject credentialed CORS with wildcard. Set explicit origins for prod.",
+    "No brute-force lockout on /api/auth/login (playbook expects lockout after 5 fails). Recommended for prod.",
+    "/api/files/{file_id}?auth=<token> accepts the JWT in a query parameter — fine for inline iframe previews but tokens may leak in proxy logs/Referer; consider short-lived signed URLs or proxying via the backend.",
+    "create_staff returns 200 instead of 201; not blocking but inconsistent with REST conventions.",
+    "FormConfig PUT replaces the entire config — no concurrency/version check; two admins editing simultaneously can lose changes."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration2.py"
+  ],
+  "success_rate": {"backend": "100% (41/41)", "frontend": "100% (focus bug, sidebar gating, original_docs, issued-docs, activity, form-builder, branding badge)"},
+  "test_credentials": "admin@gardenia.com / Admin@123 (from /app/memory/test_credentials.md). Restricted UI test user uitest_restricted@example.com was created and cleaned up.",
+  "seed_data_creation": "test_iteration2.py creates a TEST_-prefixed staff and a temporary 'staff' role user with limited permissions to validate 403s, then cleans both up via permanent-delete + DELETE /users + form-config reset.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Two backend test files now exist and should be run together: pytest /app/backend/tests/ -v. test_iteration2.py covers the new permission/issued-docs/activity/form-config/inactive-date/original-docs surface. Frontend smoke covered focus bug + sidebar gating + nav to all 11 admin pages and 5 restricted-staff pages. Not yet exercised in Playwright: actual file upload UX (drag-drop), the document-preview Eye-icon modal in StaffRecords, A4 issue/return receipt /issue-receipt/:id render, Print Receipt button on AddStaff after save, FormBuilder add-field+save+AddStaff dynamic-render round trip, and /api/staff/{sid}/upload-extra. Backend endpoints for those exist and tests can be extended.",
+  "rca of the issue": "N/A — no defects found this iteration. The focus-loss bug from iteration 2 dev work is confirmed FIXED (Section/Field components moved out of AddStaff render closure so they don't remount on each keystroke; verified by typing a 37-char string char-by-char and reading back the full value)."
+}
