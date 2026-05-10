@@ -27,6 +27,19 @@ Build a Digital Vault ERP for Gardenia Public School: digitalize staff documents
 - Frontend: Login (split-screen), Dashboard (3D cards + Vault Health), Add Staff (3 sections with green READY upload state), Staff Records (filters + search), Active/Inactive views, Recycle Bin, Data Backup, User Control, A4 dual-receipt print page
 - 100% backend tests + frontend smoke tests passing
 
+## Iteration 2 (2026-02-10)
+- **Bug fixes**: AddStaff input focus loss (Section/Field moved out of render closure); sidebar hides admin-only & permission-gated items; backend permission enforcement via `require_perm()` dependency
+- **Inactive date** auto-tracked on status change
+- **Original Documents** field (submitted Y/N + serial_no + notes per doc); pending stat now uses original_docs
+- **Document Preview** modal in Staff Records (image + PDF iframe)
+- **Document Issue/Return** system: issue with reason/expected_return, mark returned, duration tracking, dual-A4 receipts on both events
+- **Dashboard**: "Issued Documents" stat card
+- **Activity History** (admin only) with user + action filters; auto-logs login/logout/CRUD/upload/issue/return
+- **Form Builder** (admin only): add custom fields (text/number/date/textarea/dropdown) per section; add custom doc upload slots
+- **Backup ZIP**: per-staff PDF generated (photo + identity + financials + originals table)
+- **Branding**: "Made with Emergent" badge hidden via CSS, replaced with "MADE WITH PR TECH SRIJAN" pill
+- **Tests**: 41/41 backend + frontend smoke 100% passing
+
 ## Backlog (P1)
 - Brute-force lockout on `/api/auth/login` (5 fails / 15 min)
 - Migrate FastAPI startup events → lifespan handlers
