@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 3 E2E testing — 59/60 backend tests pass. ONE confirmed BUG: GET /api/stats pending-count still uses the old 4-doc logic (aadhaar/pan/passbook/marksheet) instead of the iteration-3 spec which requires ONLY original_docs.marksheet.submitted. Verified via reproduction test: marking 2 staff marksheet-submitted=True did NOT reduce pending count (base=4, new=4). All other iteration-3 deliverables verified: (1) GET/PUT /api/settings + RBAC (non-admin 403), (2) /api/settings/upload-image admin-only with 1x1 PNG upload + persistence, (3) /api/public/branding leaks NO internal keys (id_prefix/id_padding absent), (4) /api/public/files/{id} streams branding files with no auth and 404s on non-branding ids, (5) staff_code auto-increments sequentially with zero-padding (verified GPSTEST-5000 / 5001 / 5002 across 3 back-to-back POST /api/staff calls; settings.id_next_number advanced to 5003 atomically), (6) StaffOriginalDocs schema only persists 'marksheet' (aadhaar/pan/passbook keys absent from response), (7) backup ZIP still produces valid per-staff PDFs starting %PDF. Frontend smoke (admin login): branding tagline/title/subtitle reflect /api/public/branding; sidebar shows 'Control Panel' nav link; /settings page renders School Identity + Login Page + Staff ID Generator with live preview showing 'GPS-5003'; FormBuilder lists all 17 DEFAULT_FIELDS as read-only with lock icons + 5 DEFAULT_DOCS pills (Aadhaar Card/Pan Card/Bank Passbook/Marksheet/Profile Photo); AddStaff loads (only 2 'aadhaar' text occurrences, consistent with the field 'Aadhaar No' kept in identity but no Original Aadhaar toggle); StaffRecords table header has 'Staff ID' and 'Joining → Inactive' columns (verified in source).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/stats", "issue": "pending count still uses 4-doc $or (aadhaar/pan/passbook/marksheet); iteration-3 spec requires ONLY marksheet. server.py lines 309-314 must be replaced with: pending = await db.staff.count_documents({\"is_deleted\": False, \"original_docs.marksheet.submitted\": {\"$ne\": True}})", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration3.py",
+    "/app/backend/tests/test_iteration2.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iter3_final.xml"
+  ],
+  "action_items": [
+    "Fix GET /api/stats pending logic (server.py ~L309-314) to count only original_docs.marksheet.submitted != True, drop the aadhaar/pan/passbook clauses."
+  ],
+  "critical_code_review_comments": [
+    "server.py /api/stats pending logic does not match iteration-3 spec — single-line bug (the 3 obsolete $or branches must go).",
+    "server.py is now ~770 lines / single file; should be split into routers (auth/staff/settings/files/issued/activity/form_config/users) for maintainability.",
+    "next_staff_code() uses motor's find_one_and_update with `return_document=True` — it works (truthy → AFTER) but `return_document=ReturnDocument.AFTER` is the explicit/correct API.",
+    "Deprecated FastAPI @app.on_event('startup'/'shutdown') still in use — migrate to lifespan handlers.",
+    "CORS allow_origins still defaults to '*' with allow_credentials=True; browsers reject credentialed CORS with wildcard. Set explicit origins for prod.",
+    "No brute-force lockout on /api/auth/login (playbook expects lockout after 5 fails).",
+    "/api/files/{id}?auth=<token> still accepts JWT in query param — token may leak via Referer/proxy logs."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration3.py (new)",
+    "/app/backend/tests/test_iteration2.py (updated test_original_docs_persistence to marksheet-only schema)"
+  ],
+  "success_rate": {"backend": "98.3% (59/60)", "frontend": "100% (login branding, control panel, form builder defaults, add staff marksheet-only, staff records cols)"},
+  "test_credentials": "admin@gardenia.com / Admin@123 (from /app/memory/test_credentials.md). A temporary 'staff' role test user is created and cleaned up by test_iteration3.",
+  "seed_data_creation": "test_iteration3.py creates 3 TEST_CodeStaff entries (later soft+permanent deleted), 1 TEST iter3 staff user (deleted in cleanup), uploads 1x1 PNG branding logo (left in storage — branding files are not auto-cleaned, low impact). Settings counter is rewound back to original at cleanup, but the in-test bumps to 5000+5003 are restored to original prefix/padding — main agent should be aware that a few staff_code numbers in the configured range may be skipped on subsequent runs (acceptable since the prefix is also pinned).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Three backend test files now exist: backend_test.py + test_iteration2.py + test_iteration3.py. Run together: pytest /app/backend/tests/ -v. Only test_stats_pending_only_marksheet_logic fails — confirms the /api/stats pending-count bug (still uses 4-doc $or). Once main agent fixes server.py L309-314, this test should pass and overall rate becomes 60/60. Frontend smoke covered: login branding pickup, /settings render, sidebar Control Panel link, FormBuilder DEFAULT_FIELDS+DOCS, AddStaff loads, StaffRecords header has 'Staff ID' + 'Joining → Inactive' (confirmed in source at StaffRecords.jsx L129/L133). Not yet exercised in Playwright: actual end-to-end Add Staff create → see new staff_code on Records → print receipt with Staff ID + Service Duration + Marksheet block; mutating school_name via /settings UI then reloading login to see new name (the API path was tested; UI round-trip not). Backup ZIP per-staff PDF: verified to be valid PDF; staff_code-on-top text inside PDF was NOT visually inspected — only header text 'GARDENIA PUBLIC SCHOOL' is currently emitted by _staff_pdf_bytes; the spec says 'Backup ZIP per-staff PDF includes staff_code on top' — inspect server.py _staff_pdf_bytes; the head Paragraph builds 'ID: {s.id}' but does NOT include staff_code; main agent may need to add staff_code to the PDF header.",
+  "rca of the issue": "BUG: /api/stats pending count. RCA: in server.py @api.get('/stats'), the $or clause still lists aadhaar/pan/passbook/marksheet. Iteration-3 removed Aadhaar/PAN/Passbook from StaffOriginalDocs (only 'marksheet' is now persisted), so original_docs.aadhaar.submitted is ALWAYS undefined → '$ne True' always matches → every staff is always counted as pending regardless of marksheet. Fix: replace the $or block with a single condition: {'is_deleted': False, 'original_docs.marksheet.submitted': {'$ne': True}}. Reproduction: created 3 staff via POST /api/staff, marked 2 of them with original_docs.marksheet.submitted=True via PATCH; pending count did not drop from 4 (expected drop of >=2). Mitigation: one-line server.py change; no DB migration needed since legacy aadhaar/pan/passbook keys were already absent for newly-created staff."
+}

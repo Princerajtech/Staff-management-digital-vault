@@ -16,6 +16,7 @@ import IssuedDocs from "@/pages/IssuedDocs";
 import IssueReceipt from "@/pages/IssueReceipt";
 import ActivityHistory from "@/pages/ActivityHistory";
 import FormBuilder from "@/pages/FormBuilder";
+import AdminSettings from "@/pages/AdminSettings";
 
 function Protected({ children }) {
   const { user, ready } = useAuth();
@@ -54,6 +55,7 @@ function App() {
             <Route path="issued-docs" element={<IssuedDocs />} />
             <Route path="activity" element={<ActivityHistory />} />
             <Route path="form-builder" element={<FormBuilder />} />
+            <Route path="settings" element={<AdminSettings />} />
           </Route>
           <Route path="/receipt/:id" element={<Protected><StaffReceipt /></Protected>} />
           <Route path="/issue-receipt/:id" element={<Protected><IssueReceipt /></Protected>} />

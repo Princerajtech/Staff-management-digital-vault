@@ -5,11 +5,39 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Save, FileText, ListPlus } from "lucide-react";
+import { Plus, Trash2, Save, FileText, ListPlus, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 
 const TYPES = ["text", "number", "date", "textarea", "dropdown"];
+
+const DEFAULT_FIELDS = [
+  { id: "full_name", label: "Full Name", type: "text", section: "identity", required: true },
+  { id: "father_name", label: "Father's Name", type: "text", section: "identity" },
+  { id: "mother_name", label: "Mother's Name", type: "text", section: "identity" },
+  { id: "dob", label: "Date of Birth", type: "date", section: "identity" },
+  { id: "gender", label: "Gender", type: "dropdown", section: "identity" },
+  { id: "phone", label: "Phone", type: "text", section: "identity" },
+  { id: "email", label: "Email", type: "text", section: "identity" },
+  { id: "address", label: "Address", type: "textarea", section: "identity" },
+  { id: "branch", label: "Branch", type: "dropdown", section: "financials", required: true },
+  { id: "joining_date", label: "Joining Date", type: "date", section: "financials" },
+  { id: "class_assigned", label: "Class Assigned", type: "text", section: "financials" },
+  { id: "monthly_salary", label: "Monthly Salary", type: "number", section: "financials" },
+  { id: "aadhaar_no", label: "Aadhaar No", type: "text", section: "financials" },
+  { id: "pan_no", label: "PAN No", type: "text", section: "financials" },
+  { id: "bank_name", label: "Bank Name", type: "text", section: "financials" },
+  { id: "account_no", label: "Account No", type: "text", section: "financials" },
+  { id: "ifsc_code", label: "IFSC Code", type: "text", section: "financials" },
+];
+
+const DEFAULT_DOCS = [
+  { id: "aadhaar", label: "Aadhaar Card" },
+  { id: "pan", label: "PAN Card" },
+  { id: "passbook", label: "Bank Passbook" },
+  { id: "marksheet", label: "Marksheet" },
+  { id: "photo", label: "Profile Photo" },
+];
 
 export default function FormBuilder() {
   const { user } = useAuth();
@@ -66,6 +94,33 @@ export default function FormBuilder() {
         <Button onClick={save} disabled={saving} className="bg-[#1a3c5a] hover:bg-[#112a40] h-11 px-5" data-testid="save-form-config">
           <Save className="w-4 h-4 mr-2" /> {saving ? "Saving…" : "Save Configuration"}
         </Button>
+      </div>
+
+      <div className="vault-card p-7 mb-6">
+        <div className="flex items-center gap-2 mb-2">
+          <Lock className="w-4 h-4 text-slate-500" />
+          <div className="font-display text-lg font-bold">Default Fields (built-in)</div>
+        </div>
+        <div className="text-xs text-slate-500 mb-4">These fields are part of every Add Staff form and cannot be removed.</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+          {DEFAULT_FIELDS.map((f) => (
+            <div key={f.id} className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs" data-testid={`default-field-${f.id}`}>
+              <div>
+                <div className="font-semibold text-slate-700">{f.label}</div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wider">{f.section} · {f.type}{f.required ? " · required" : ""}</div>
+              </div>
+              <Lock className="w-3 h-3 text-slate-400" />
+            </div>
+          ))}
+        </div>
+        <div className="text-[11px] uppercase tracking-wider text-slate-500 mt-5 mb-2 font-semibold">Default Documents</div>
+        <div className="flex flex-wrap gap-2">
+          {DEFAULT_DOCS.map((d) => (
+            <span key={d.id} className="vault-pill bg-slate-100 text-slate-700" data-testid={`default-doc-${d.id}`}>
+              <FileText className="w-3 h-3" /> {d.label}
+            </span>
+          ))}
+        </div>
       </div>
 
       <div className="vault-card p-7 mb-6">

@@ -24,9 +24,6 @@ const empty = {
   status: "active",
   documents: { aadhaar: null, pan: null, passbook: null, marksheet: null, photo: null },
   original_docs: {
-    aadhaar: { submitted: false, serial_no: "", notes: "" },
-    pan: { submitted: false, serial_no: "", notes: "" },
-    passbook: { submitted: false, serial_no: "", notes: "" },
     marksheet: { submitted: false, serial_no: "", notes: "" },
   },
   extra_fields: {},
@@ -283,9 +280,9 @@ export default function AddStaff() {
         </div>
       </Section>
 
-      <Section n="03" title="Original Documents Submitted" subtitle="Mark which originals are with the school + serial / roll numbers">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {DOCS.map(({ key, label, icon: Icon }) => {
+      <Section n="03" title="Original Document Submitted" subtitle="Mark if Marksheet original is with the school + serial / roll number">
+        <div className="grid grid-cols-1 max-w-2xl">
+          {[{ key: "marksheet", label: "Marksheet", icon: GraduationCap }].map(({ key, label, icon: Icon }) => {
             const item = form.original_docs[key] || { submitted: false, serial_no: "", notes: "" };
             return (
               <div key={key} className={`rounded-xl p-5 border-2 transition-all ${item.submitted ? "border-emerald-400 bg-emerald-50/40" : "border-slate-200 bg-slate-50/40"}`} data-testid={`original-${key}`}>
@@ -296,12 +293,10 @@ export default function AddStaff() {
                   </div>
                   <label className="flex items-center gap-2 text-xs">
                     <span className="text-slate-600">Original Submitted</span>
-                    <Switch checked={item.submitted}
-                            onCheckedChange={(v) => setOrig(key, "submitted", v)}
-                            data-testid={`original-toggle-${key}`} />
+                    <Switch checked={item.submitted} onCheckedChange={(v) => setOrig(key, "submitted", v)} data-testid={`original-toggle-${key}`} />
                   </label>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <Field label="Serial / Roll No">
                     <Input value={item.serial_no || ""} onChange={(e) => setOrig(key, "serial_no", e.target.value)}
                            disabled={!item.submitted} data-testid={`original-serial-${key}`} />

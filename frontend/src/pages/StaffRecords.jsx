@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, Edit3, Trash2, Printer, FileText, UserCheck, UserX, Eye, FileSymlink } from "lucide-react";
+import { Search, Edit3, Trash2, Printer, FileText, UserCheck, UserX, Eye, FileSymlink, Hash, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, hasPerm } from "@/context/AuthContext";
+import { durationLabel } from "@/lib/duration";
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
@@ -125,11 +126,11 @@ export default function StaffRecords({ filter = "all" }) {
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr className="text-left text-[11px] tracking-[0.18em] uppercase text-slate-600">
                 <th className="p-4">Staff</th>
+                <th className="p-4">Staff ID</th>
                 <th className="p-4">Branch</th>
                 <th className="p-4">Class</th>
-                <th className="p-4">Phone</th>
                 <th className="p-4">Status</th>
-                <th className="p-4">Inactive On</th>
+                <th className="p-4">Joining → Inactive</th>
                 <th className="p-4">Docs</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
@@ -143,7 +144,10 @@ export default function StaffRecords({ filter = "all" }) {
               )}
               {items.map((s) => {
                 const docCount = ["aadhaar","pan","passbook","marksheet"].filter((k) => s.documents?.[k]).length;
-                const origCount = ["aadhaar","pan","passbook","marksheet"].filter((k) => s.original_docs?.[k]?.submitted).length;
+                const origDone = s.original_docs?.marksheet?.submitted ? 1 : 0;
+                const isInactive = s.status === "inactive";
+                const dur = isInactive ? durationLabel(s.joining_date, s.inactive_date)
+                                       : durationLabel(s.joining_date, null);
                 return (
                   <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50/50" data-testid={`staff-row-${s.id}`}>
                     <td className="p-4">
@@ -154,24 +158,29 @@ export default function StaffRecords({ filter = "all" }) {
                         </div>
                         <div>
                           <div className="font-semibold text-[#0f172a]">{s.full_name}</div>
-                          <div className="text-xs text-slate-500">{s.email || s.aadhaar_no || "—"}</div>
+                          <div className="text-xs text-slate-500">{s.phone || s.email || "—"}</div>
                         </div>
                       </div>
                     </td>
+                    <td className="p-4">
+                      <span className="vault-pill bg-[#1a3c5a] text-white"><Hash className="w-3 h-3" />{s.staff_code || "—"}</span>
+                    </td>
                     <td className="p-4 text-slate-700">{s.branch}</td>
                     <td className="p-4 text-slate-700">{s.class_assigned || "—"}</td>
-                    <td className="p-4 text-slate-700">{s.phone || "—"}</td>
                     <td className="p-4">
                       <span className={`vault-pill ${s.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
                         {s.status === "active" ? <UserCheck className="w-3 h-3" /> : <UserX className="w-3 h-3" />}
                         {cap(s.status)}
                       </span>
                     </td>
-                    <td className="p-4 text-slate-600 text-xs">{s.inactive_date ? s.inactive_date.slice(0,10) : "—"}</td>
+                    <td className="p-4 text-xs">
+                      <div className="text-slate-700">{s.joining_date || "—"} → {isInactive ? (s.inactive_date?.slice(0,10) || "—") : <span className="text-emerald-600">present</span>}</div>
+                      <div className="text-slate-500 mt-0.5 flex items-center gap-1"><Clock className="w-3 h-3" /> {dur}</div>
+                    </td>
                     <td className="p-4">
                       <div className="flex flex-col gap-1">
                         <span className="vault-pill bg-slate-100 text-slate-700"><FileText className="w-3 h-3" />Scan {docCount}/4</span>
-                        <span className={`vault-pill ${origCount === 4 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}><FileSymlink className="w-3 h-3" />Orig {origCount}/4</span>
+                        <span className={`vault-pill ${origDone ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}><FileSymlink className="w-3 h-3" />Marksheet {origDone ? "✓" : "—"}</span>
                       </div>
                     </td>
                     <td className="p-4">

@@ -91,21 +91,18 @@ def test_inactive_date_set_on_status_change():
 
 # ---- original_docs schema ----
 def test_original_docs_persistence():
+    # Iteration 3: only marksheet is tracked under original_docs
     payload = {
         "full_name": "TEST_PermStaff", "status": "active", "branch": "Head",
         "original_docs": {
-            "aadhaar": {"submitted": True, "serial_no": "A123", "notes": "ok"},
-            "pan": {"submitted": False, "serial_no": "", "notes": ""},
-            "passbook": {"submitted": True, "serial_no": "PB1", "notes": ""},
-            "marksheet": {"submitted": False, "serial_no": "", "notes": ""},
+            "marksheet": {"submitted": True, "serial_no": "MS-99", "notes": "ok"},
         }
     }
     r = requests.patch(f"{API}/staff/{state['sid']}", json=payload, headers=H(), timeout=15)
     assert r.status_code == 200
     g = requests.get(f"{API}/staff/{state['sid']}", headers=H(), timeout=15).json()
-    assert g["original_docs"]["aadhaar"]["submitted"] is True
-    assert g["original_docs"]["aadhaar"]["serial_no"] == "A123"
-    assert g["original_docs"]["pan"]["submitted"] is False
+    assert g["original_docs"]["marksheet"]["submitted"] is True
+    assert g["original_docs"]["marksheet"]["serial_no"] == "MS-99"
 
 # ---- Stats: pending + issued ----
 def test_stats_includes_issued_and_pending():

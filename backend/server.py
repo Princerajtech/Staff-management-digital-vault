@@ -138,6 +138,42 @@ async def log_activity(user: dict, action: str, target_type: str = "", target_id
     except Exception as e:
         logger.error(f"Activity log failed: {e}")
 
+DEFAULT_SETTINGS = {
+    "id": "default",
+    "school_name": "Gardenia Public School",
+    "school_tagline": "Digital Vault ERP",
+    "login_title": "Sign in to the Vault",
+    "login_subtitle": "Authorized personnel only. Use your administrator credentials.",
+    "login_image_file_id": None,
+    "school_logo_file_id": None,
+    "id_prefix": "GPS-",
+    "id_next_number": 1001,
+    "id_padding": 4,
+}
+
+async def get_settings_doc():
+    doc = await db.settings.find_one({"id": "default"}, {"_id": 0})
+    if not doc:
+        await db.settings.insert_one({**DEFAULT_SETTINGS, "created_at": datetime.now(timezone.utc).isoformat()})
+        return {**DEFAULT_SETTINGS}
+    return {**DEFAULT_SETTINGS, **doc}
+
+async def next_staff_code() -> str:
+    settings = await get_settings_doc()
+    prefix = settings.get("id_prefix") or ""
+    pad = settings.get("id_padding") or 0
+    res = await db.settings.find_one_and_update(
+        {"id": "default"},
+        {"$inc": {"id_next_number": 1}},
+        return_document=True,
+    )
+    n = (res or {}).get("id_next_number") or settings.get("id_next_number", 1001)
+    # the inc made next_number = current+1 ; the code we just assigned should be (n-1)
+    code_n = n - 1 if n else settings.get("id_next_number", 1001)
+    if pad:
+        return f"{prefix}{str(code_n).zfill(pad)}"
+    return f"{prefix}{code_n}"
+
 # ---------- Models ----------
 class LoginIn(BaseModel):
     email: EmailStr; password: str
@@ -170,9 +206,6 @@ class OriginalDocItem(BaseModel):
     notes: Optional[str] = ""
 
 class StaffOriginalDocs(BaseModel):
-    aadhaar: OriginalDocItem = OriginalDocItem()
-    pan: OriginalDocItem = OriginalDocItem()
-    passbook: OriginalDocItem = OriginalDocItem()
     marksheet: OriginalDocItem = OriginalDocItem()
 
 class StaffDocuments(BaseModel):
@@ -223,6 +256,17 @@ class CustomDocSlot(BaseModel):
 class FormConfig(BaseModel):
     fields: List[CustomField] = []
     docs: List[CustomDocSlot] = []
+
+class SettingsIn(BaseModel):
+    school_name: Optional[str] = None
+    school_tagline: Optional[str] = None
+    login_title: Optional[str] = None
+    login_subtitle: Optional[str] = None
+    login_image_file_id: Optional[str] = None
+    school_logo_file_id: Optional[str] = None
+    id_prefix: Optional[str] = None
+    id_next_number: Optional[int] = None
+    id_padding: Optional[int] = None  # zero-pad width
 
 class IssueDocIn(BaseModel):
     staff_id: str
@@ -277,14 +321,16 @@ async def stats(user: dict = Depends(get_current_user)):
 async def create_staff(payload: StaffIn, user: dict = Depends(require_perm("can_add_staff"))):
     now = datetime.now(timezone.utc).isoformat()
     sid = str(uuid.uuid4())
+    code = await next_staff_code()
     doc = payload.model_dump()
-    doc.update({"id": sid, "is_deleted": False, "created_at": now, "updated_at": now,
+    doc.update({"id": sid, "staff_code": code, "is_deleted": False,
+                "created_at": now, "updated_at": now,
                 "created_by": user["id"], "inactive_date": None})
     if doc.get("status") == "inactive":
         doc["inactive_date"] = now
     await db.staff.insert_one(doc)
     doc.pop("_id", None)
-    await log_activity(user, "create_staff", "staff", sid, payload.full_name)
+    await log_activity(user, "create_staff", "staff", sid, f"{code} - {payload.full_name}")
     return doc
 
 @api.get("/staff")
@@ -481,10 +527,9 @@ def _staff_pdf_bytes(s: dict, photo_bytes: Optional[bytes] = None) -> bytes:
     story.append(tbl); story.append(Spacer(1, 8))
     od = s.get("original_docs", {}) or {}
     od_rows = [["Document", "Submitted", "Serial / Roll No", "Notes"]]
-    for k in ["aadhaar","pan","passbook","marksheet"]:
-        item = od.get(k, {}) or {}
-        od_rows.append([k.upper(), "Yes" if item.get("submitted") else "No",
-                        item.get("serial_no",""), item.get("notes","")])
+    item = od.get("marksheet", {}) or {}
+    od_rows.append(["MARKSHEET", "Yes" if item.get("submitted") else "No",
+                    item.get("serial_no",""), item.get("notes","")])
     od_t = Table(od_rows, colWidths=[35*mm, 25*mm, 55*mm, 65*mm])
     od_t.setStyle(TableStyle([
         ("FONTSIZE",(0,0),(-1,-1),9),
@@ -543,6 +588,69 @@ async def backup_zip(branch: Optional[str] = None, status: Optional[str] = None,
     await log_activity(user, "download_backup", "backup")
     return StreamingResponse(buf, media_type="application/zip",
                              headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+# ---------- Settings (Admin Control Panel) ----------
+@api.get("/settings")
+async def get_settings(_: dict = Depends(get_current_user)):
+    return await get_settings_doc()
+
+@api.put("/settings")
+async def update_settings(payload: SettingsIn, admin: dict = Depends(admin_only)):
+    update = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if not update:
+        raise HTTPException(400, "Nothing to update")
+    await get_settings_doc()  # ensure doc exists
+    await db.settings.update_one({"id": "default"}, {"$set": update})
+    await log_activity(admin, "update_settings", "settings")
+    return await get_settings_doc()
+
+@api.post("/settings/upload-image")
+async def upload_settings_image(slot: str = Form(...), file: UploadFile = File(...),
+                                admin: dict = Depends(admin_only)):
+    if slot not in {"login_image", "school_logo"}:
+        raise HTTPException(400, "Invalid slot")
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else "bin"
+    if ext not in {"jpg", "jpeg", "png", "webp"}:
+        raise HTTPException(400, "Only image files allowed")
+    file_id = str(uuid.uuid4())
+    path = f"{APP_NAME}/branding/{slot}_{file_id}.{ext}"
+    data = await file.read()
+    if len(data) > 8 * 1024 * 1024:
+        raise HTTPException(400, "Max 8MB")
+    result = put_object(path, data, file.content_type or "image/png")
+    rec = {"id": file_id, "staff_id": None, "doc_type": f"branding:{slot}",
+           "storage_path": result["path"], "original_filename": file.filename,
+           "content_type": file.content_type, "size": result.get("size", len(data)),
+           "is_deleted": False, "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.files.insert_one(rec)
+    field = "login_image_file_id" if slot == "login_image" else "school_logo_file_id"
+    await get_settings_doc()
+    await db.settings.update_one({"id": "default"}, {"$set": {field: file_id}})
+    rec.pop("_id", None)
+    await log_activity(admin, f"upload_{slot}", "settings", file_id)
+    return {"file_id": file_id, "field": field}
+
+@api.get("/public/branding")
+async def public_branding():
+    s = await get_settings_doc()
+    return {
+        "school_name": s.get("school_name"),
+        "school_tagline": s.get("school_tagline"),
+        "login_title": s.get("login_title"),
+        "login_subtitle": s.get("login_subtitle"),
+        "login_image_file_id": s.get("login_image_file_id"),
+        "school_logo_file_id": s.get("school_logo_file_id"),
+    }
+
+@api.get("/public/files/{file_id}")
+async def public_file(file_id: str):
+    rec = await db.files.find_one({"id": file_id, "is_deleted": False}, {"_id": 0})
+    if not rec:
+        raise HTTPException(404, "File not found")
+    if not (rec.get("doc_type") or "").startswith("branding:"):
+        raise HTTPException(403, "Not public")
+    data, ct = get_object(rec["storage_path"])
+    return Response(content=data, media_type=rec.get("content_type") or ct)
 
 # ---------- Form Configuration (admin) ----------
 @api.get("/form-config")
@@ -638,7 +746,9 @@ async def on_start():
     await db.files.create_index("id", unique=True)
     await db.issued_docs.create_index("id", unique=True)
     await db.activity.create_index([("at", -1)])
+    await db.settings.create_index("id", unique=True)
     init_storage()
+    await get_settings_doc()
     existing = await db.users.find_one({"email": ADMIN_EMAIL})
     if not existing:
         await db.users.insert_one({"id": str(uuid.uuid4()), "email": ADMIN_EMAIL,
