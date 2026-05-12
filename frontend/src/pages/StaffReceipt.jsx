@@ -4,6 +4,7 @@ import api, { fileUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Printer, ShieldCheck } from "lucide-react";
 import { durationLabel } from "@/lib/duration";
+import { useBranding, logoUrl } from "@/context/BrandingContext";
 
 const Row = ({ k, v }) => (
   <div className="flex justify-between py-1 border-b border-dashed border-slate-200 text-[12px]">
@@ -12,18 +13,22 @@ const Row = ({ k, v }) => (
   </div>
 );
 
-function Copy({ s, label }) {
+function Copy({ s, label, brand }) {
   const isInactive = s.status === "inactive";
   const dur = durationLabel(s.joining_date, isInactive ? s.inactive_date : null);
   const ms = s.original_docs?.marksheet || {};
+  const logo = logoUrl(brand.school_logo_file_id);
   return (
     <div className="receipt-copy">
       <div className="flex items-center justify-between border-b-2 border-[#1a3c5a] pb-2 mb-3">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-[#1a3c5a] text-white flex items-center justify-center"><ShieldCheck className="w-4 h-4 text-amber-300" /></div>
+          <div className="w-10 h-10 rounded bg-[#1a3c5a] text-white flex items-center justify-center overflow-hidden">
+            {logo ? <img src={logo} alt="logo" className="w-full h-full object-contain p-1" />
+              : <ShieldCheck className="w-5 h-5 text-amber-300" />}
+          </div>
           <div>
-            <div className="font-display font-black text-base text-[#1a3c5a] leading-tight">GARDENIA PUBLIC SCHOOL</div>
-            <div className="text-[9px] uppercase tracking-[0.2em] text-slate-500">Digital Vault — Staff Record</div>
+            <div className="font-display font-black text-base text-[#1a3c5a] leading-tight uppercase">{brand.school_name || "GARDENIA PUBLIC SCHOOL"}</div>
+            <div className="text-[9px] uppercase tracking-[0.2em] text-slate-500">{brand.school_tagline || "Digital Vault"} — Staff Record</div>
           </div>
         </div>
         <div className="text-right">

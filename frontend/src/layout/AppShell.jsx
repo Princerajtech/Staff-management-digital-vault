@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth, hasPerm } from "@/context/AuthContext";
-import { ShieldCheck, LayoutDashboard, UserPlus, Users, UserCheck, UserX, Archive, Trash2, KeySquare, LogOut, BadgeCheck, FileSymlink, History, SlidersHorizontal, Settings as SettingsIcon } from "lucide-react";
+import { useBranding, logoUrl } from "@/context/BrandingContext";
+import { ShieldCheck, LayoutDashboard, UserPlus, Users, UserCheck, UserX, Archive, Trash2, KeySquare, LogOut, BadgeCheck, FileSymlink, History, SlidersHorizontal, Settings as SettingsIcon, AlertTriangle } from "lucide-react";
 
 const allItems = [
   { to: "/", end: true, label: "Dashboard", icon: LayoutDashboard, testid: "nav-dashboard", perm: null },
@@ -8,6 +9,7 @@ const allItems = [
   { to: "/records", label: "Staff Records", icon: Users, testid: "nav-records", perm: "can_view_records" },
   { to: "/records/active", label: "Active Staff", icon: UserCheck, testid: "nav-active", perm: "can_view_records" },
   { to: "/records/inactive", label: "Inactive Staff", icon: UserX, testid: "nav-inactive", perm: "can_view_records" },
+  { to: "/pending-docs", label: "Pending Docs", icon: AlertTriangle, testid: "nav-pending", perm: "can_view_records" },
   { to: "/issued-docs", label: "Issued Docs", icon: FileSymlink, testid: "nav-issued", perm: "can_issue_docs" },
   { to: "/backup", label: "Data Backup", icon: Archive, testid: "nav-backup", perm: "can_backup" },
   { to: "/recycle-bin", label: "Recycle Bin", icon: Trash2, testid: "nav-recycle", perm: "can_restore" },
@@ -19,7 +21,9 @@ const allItems = [
 
 export default function AppShell() {
   const { user, logout } = useAuth();
+  const { brand } = useBranding();
   const nav = useNavigate();
+  const logo = logoUrl(brand.school_logo_file_id);
   const items = allItems.filter((it) => {
     if (it.adminOnly) return user?.role === "admin";
     if (!it.perm) return true;
@@ -33,12 +37,13 @@ export default function AppShell() {
              data-testid="sidebar">
         <div className="p-5 border-b border-white/10">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 backdrop-blur flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6 text-amber-300" />
+            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 backdrop-blur flex items-center justify-center overflow-hidden">
+              {logo ? <img src={logo} alt="logo" className="w-full h-full object-contain p-1" data-testid="sidebar-logo" />
+                : <ShieldCheck className="w-6 h-6 text-amber-300" />}
             </div>
-            <div>
-              <div className="text-[10px] tracking-[0.25em] uppercase text-amber-200/80">Gardenia</div>
-              <div className="font-display font-extrabold text-lg leading-tight">Digital Vault</div>
+            <div className="min-w-0">
+              <div className="text-[10px] tracking-[0.25em] uppercase text-amber-200/80 truncate">{brand.school_name || "Gardenia"}</div>
+              <div className="font-display font-extrabold text-lg leading-tight truncate" data-testid="sidebar-school-name">{brand.school_tagline || "Digital Vault"}</div>
             </div>
           </div>
         </div>

@@ -185,9 +185,11 @@ export default function StaffRecords({ filter = "all" }) {
                     </td>
                     <td className="p-4">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => setPreviewStaff(s)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Preview docs" data-testid={`preview-${s.id}`}>
-                          <Eye className="w-4 h-4" />
-                        </button>
+                        <Button size="sm" variant="outline" onClick={() => setPreviewStaff(s)}
+                                className="border-[#1a3c5a] text-[#1a3c5a] hover:bg-[#1a3c5a]/5"
+                                data-testid={`preview-${s.id}`}>
+                          <Eye className="w-4 h-4 mr-1" /> View Docs
+                        </Button>
                         <Link to={`/add-staff/${s.id}`} className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Edit" data-testid={`edit-${s.id}`}>
                           <Edit3 className="w-4 h-4" />
                         </Link>

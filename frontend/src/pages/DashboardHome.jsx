@@ -37,8 +37,12 @@ export default function DashboardHome() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         <StatCard icon={Users} label="Total Staff" value={stats?.total_staff} accent={{ bg: "#eff6ff", fg: "#1a3c5a" }} testid="stat-total" />
         <StatCard icon={FileCheck2} label="Total Documents" value={stats?.total_documents} accent={{ bg: "#ecfeff", fg: "#0e7490" }} testid="stat-documents" />
-        <StatCard icon={AlertTriangle} label="Pending Submissions" value={stats?.pending} accent={{ bg: "#fef3c7", fg: "#b45309" }} testid="stat-pending" />
-        <StatCard icon={FileSymlink} label="Issued Documents" value={stats?.issued} accent={{ bg: "#fce7f3", fg: "#be185d" }} testid="stat-issued" />
+        <Link to="/pending-docs" className="block" data-testid="stat-pending-link">
+          <StatCard icon={AlertTriangle} label="Pending Submissions" value={stats?.pending} accent={{ bg: "#fef3c7", fg: "#b45309" }} testid="stat-pending" />
+        </Link>
+        <Link to="/issued-docs" className="block">
+          <StatCard icon={FileSymlink} label="Issued Documents" value={stats?.issued} accent={{ bg: "#fce7f3", fg: "#be185d" }} testid="stat-issued" />
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

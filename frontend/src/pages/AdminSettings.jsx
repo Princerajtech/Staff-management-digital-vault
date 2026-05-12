@@ -43,6 +43,7 @@ export default function AdminSettings() {
         id_padding: parseInt(s.id_padding) || 0,
       });
       toast.success("Settings saved");
+      refreshBranding();
     } catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
     finally { setSaving(false); }
   };
@@ -56,6 +57,7 @@ export default function AdminSettings() {
       const { data } = await api.post("/settings/upload-image", fd, { headers: { "Content-Type": "multipart/form-data" } });
       const updated = await api.get("/settings");
       setS(updated.data);
+      refreshBranding();
       toast.success("Image uploaded");
     } catch (e) { toast.error(formatApiError(e.response?.data?.detail) || "Upload failed"); }
   };

@@ -1,0 +1,44 @@
+{
+  "summary": "Iteration 4 E2E testing — Backend 65/65 PASS (60 prior + 5 new in test_iteration4.py covering PATCH marksheet.submitted → /api/stats.pending decrement, /api/public/branding no-auth, original_docs field on list). Frontend: most iter-4 deliverables WORK (sidebar 'Pending Docs' nav item, Dashboard stat-pending-link → /pending-docs, PendingDocs page with search+branch filter renders pending staff and the Mark-Submitted dialog with serial/notes correctly PATCHes and removes the card with toast, StaffRecords now shows labeled 'View Docs' button with Eye icon + border, sidebar shows brand.school_name as top label + brand.school_tagline as bottom label + uploaded logo image at top-left). However ONE CRITICAL FRONTEND BUG found: the A4 Staff Receipt page (/receipt/:id) throws an uncaught runtime TypeError 'Cannot read properties of undefined (reading school_logo_file_id)' and renders a red error overlay instead of the receipt — IssueReceipt was fixed correctly but StaffReceipt parent forgot to call useBranding() and pass brand prop to its <Copy> children.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "StaffReceipt (/app/frontend/src/pages/StaffReceipt.jsx)",
+        "issue": "Page crashes with 'Cannot read properties of undefined (reading school_logo_file_id)'. The Copy({ s, label, brand }) child expects `brand` but the parent StaffReceipt() never invokes useBranding() (import is present but unused) and the two <Copy s={s} label='TEACHER COPY' /> / <Copy s={s} label='SCHOOL COPY' /> call sites do NOT pass brand. Reproduce: login → /records → click any Print icon → page renders red 'Uncaught runtime errors' overlay; receipt-page div never mounts (data-testid='receipt-page' missing). Fix: in StaffReceipt() add `const { brand } = useBranding();` and change both Copy invocations to `<Copy s={s} label='...' brand={brand} />`. (IssueReceipt.jsx already does this correctly — copy that exact pattern.)",
+        "selector": "[data-testid='print-<staffId>'] → /receipt/<id>",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration4.py",
+    "/app/backend/tests/test_iteration3.py",
+    "/app/backend/tests/test_iteration2.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iter4.xml"
+  ],
+  "action_items": [
+    "FIX (CRITICAL): /app/frontend/src/pages/StaffReceipt.jsx — add `const { brand } = useBranding();` inside StaffReceipt() (the import on L7 is unused right now) AND pass `brand={brand}` to both <Copy /> tags on L106 and L108. Without this, every print-receipt click yields a runtime error and the user sees nothing."
+  ],
+  "critical_code_review_comments": [
+    "StaffReceipt.jsx imports `useBranding` and `logoUrl` at L7 but the hook is never called in the parent component, so the Copy child receives `brand=undefined`. This same anti-pattern was avoided in IssueReceipt.jsx — keep the implementations symmetric.",
+    "PendingDocs.jsx submitMark() spreads the full `editing` object into the PATCH payload (good — server PATCH requires full body per Pydantic), but this also means any unsaved local-state drift gets posted back. Safer: send only writable fields, or PATCH with PartialStaff schema server-side.",
+    "BrandingProvider mounts OUTSIDE AuthProvider in App.js, which is fine for /api/public/branding (no-auth endpoint) but means refresh() after a logo upload re-uses fetch() (not the axios instance with `withCredentials`); ok for now, just note the inconsistency.",
+    "server.py prior comments still apply: file >700 lines (now ~770), PATCH /api/staff still requires full body (causes 422 on partial — front-end works around it by spreading the existing staff object), CORS allow_origins='*' with credentials, no brute-force lockout, JWT-in-query for file download.",
+    "PendingDocs Search input uses Enter-to-apply but does not auto-filter on type; the Apply button only re-fetches — minor UX nit but matches Staff Records design."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration4.py (new — 5 tests, all pass)"
+  ],
+  "success_rate": {"backend": "100% (65/65)", "frontend": "85% — sidebar branding, Pending Docs nav+page+mark-submitted, Dashboard stat-pending-link, Staff Records labeled View Docs all WORK; A4 Staff Receipt is broken by an undefined-brand crash"},
+  "test_credentials": "admin@gardenia.com / Admin@123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "test_iteration4 creates 2 'TEST_iter4 P0/P1' staff, marks them submitted, then soft+permanent deletes both in test_cleanup. PendingDocs UI test marked one real staff (XYZ / GPS-5005) as marksheet-submitted with serial 'TEST-SERIAL-99' and note 'iter4 test note' — main agent may want to revert this if XYZ is canonical seed data.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 65 backend tests now pass — iter3 /api/stats pending bug is fixed and stable. Only one frontend bug remains (StaffReceipt — undefined brand). After main agent applies the 3-line fix, re-test by: (1) login → /records → click any Printer icon → expect dual A4 receipt with school_name + logo in BOTH copies' headers, no error overlay. Also verify the IssueReceipt path (/issue-receipt/:id) by issuing any doc from /issued-docs and clicking the receipt — this one already works. Branding-upload round trip (PUT /api/settings then /api/settings/upload-image then refreshBranding() → sidebar update without reload) was NOT exercised UI-side in this run; the BrandingContext refresh function exists and AdminSettings calls it per the spec — backend persistence already verified in iter3. Pending Docs Mark-Submitted flow verified end-to-end (PATCH + toast + card removal + stats decrement).",
+  "rca of the issue": "BUG: StaffReceipt /receipt/:id crashes with TypeError reading 'school_logo_file_id' of undefined. RCA: The Copy sub-component signature was extended in iter4 to accept a `brand` prop and read `brand.school_logo_file_id` and `brand.school_name` from it, but the surrounding StaffReceipt() function component was not updated — it neither calls useBranding() nor passes brand to its two Copy invocations. So Copy receives brand=undefined and the very first line `const logo = logoUrl(brand.school_logo_file_id);` throws. The sibling IssueReceipt.jsx was updated correctly. Reproduction: (a) login as admin, (b) GET /records, (c) click the small printer icon on any staff row, (d) observe react-error-overlay shows 'Cannot read properties of undefined (reading school_logo_file_id)' at Copy (bundle.js:72764:88). Mitigation (3 lines): in StaffReceipt(): add `const { brand } = useBranding();` after `const [s, setS] = useState(null);` then change `<Copy s={s} label='TEACHER COPY' />` → `<Copy s={s} label='TEACHER COPY' brand={brand} />` and the same for 'SCHOOL COPY'. No backend change needed."
+}
