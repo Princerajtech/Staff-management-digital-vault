@@ -92,6 +92,7 @@ function Copy({ s, label, brand }) {
 export default function StaffReceipt() {
   const { id } = useParams();
   const [s, setS] = useState(null);
+  const { brand } = useBranding();
   useEffect(() => { api.get(`/staff/${id}`).then((r) => setS(r.data)).catch(() => {}); }, [id]);
   if (!s) return <div className="p-10 text-slate-400">Loading…</div>;
   return (
@@ -103,9 +104,9 @@ export default function StaffReceipt() {
         </Button>
       </div>
       <div className="receipt-page bg-white shadow mx-auto" style={{ width: "210mm", minHeight: "297mm", padding: "12mm" }} data-testid="receipt-page">
-        <Copy s={s} label="TEACHER COPY" />
+        <Copy s={s} label="TEACHER COPY" brand={brand} />
         <div className="cut-line" />
-        <Copy s={s} label="SCHOOL COPY" />
+        <Copy s={s} label="SCHOOL COPY" brand={brand} />
       </div>
     </div>
   );
