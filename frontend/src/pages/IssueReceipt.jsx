@@ -96,14 +96,14 @@ export default function IssueReceipt() {
   const mode = rec.returned ? "return" : "issue";
 
   return (
-    <div className="bg-slate-100 min-h-screen py-6">
+    <div className="bg-slate-100 min-h-screen py-6 receipt-shell">
       <div className="max-w-[210mm] mx-auto px-4 mb-4 flex justify-between items-center no-print">
         <div className="text-sm text-slate-600">A4 Dual Receipt — {mode === "return" ? "Return" : "Issue"}</div>
         <Button onClick={() => window.print()} className="bg-[#1a3c5a] hover:bg-[#112a40]" data-testid="issue-print-btn">
           <Printer className="w-4 h-4 mr-2" /> Print
         </Button>
       </div>
-      <div className="receipt-page bg-white shadow mx-auto" style={{ width: "210mm", minHeight: "297mm", padding: "12mm" }}>
+      <div className="receipt-page bg-white shadow mx-auto">
         <Copy rec={rec} label="STAFF COPY" mode={mode} brand={brand} />
         <div className="cut-line" />
         <Copy rec={rec} label="SCHOOL COPY" mode={mode} brand={brand} />

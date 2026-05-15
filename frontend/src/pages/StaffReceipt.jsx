@@ -96,14 +96,14 @@ export default function StaffReceipt() {
   useEffect(() => { api.get(`/staff/${id}`).then((r) => setS(r.data)).catch(() => {}); }, [id]);
   if (!s) return <div className="p-10 text-slate-400">Loading…</div>;
   return (
-    <div className="bg-slate-100 min-h-screen py-6">
+    <div className="bg-slate-100 min-h-screen py-6 receipt-shell">
       <div className="max-w-[210mm] mx-auto px-4 mb-4 flex justify-between items-center no-print">
         <div className="text-sm text-slate-600">A4 Dual Receipt — Teacher Copy + School Copy</div>
         <Button onClick={() => window.print()} className="bg-[#1a3c5a] hover:bg-[#112a40]" data-testid="print-btn">
           <Printer className="w-4 h-4 mr-2" /> Print
         </Button>
       </div>
-      <div className="receipt-page bg-white shadow mx-auto" style={{ width: "210mm", minHeight: "297mm", padding: "12mm" }} data-testid="receipt-page">
+      <div className="receipt-page bg-white shadow mx-auto" data-testid="receipt-page">
         <Copy s={s} label="TEACHER COPY" brand={brand} />
         <div className="cut-line" />
         <Copy s={s} label="SCHOOL COPY" brand={brand} />

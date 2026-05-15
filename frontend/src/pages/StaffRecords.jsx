@@ -93,6 +93,17 @@ export default function StaffRecords({ filter = "all" }) {
     catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
 
+  const onToggleStatus = async (s) => {
+    if (!hasPerm(user, "can_edit_staff")) { toast.error("Permission Not Granted: Contact Priyanshu Rajput"); return; }
+    const newStatus = s.status === "active" ? "inactive" : "active";
+    if (!window.confirm(`Mark ${s.full_name} as ${newStatus.toUpperCase()}?`)) return;
+    try {
+      await api.patch(`/staff/${s.id}`, { ...s, status: newStatus });
+      toast.success(`Status changed to ${newStatus}`);
+      load();
+    } catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
+  };
+
   const title = filter === "active" ? "Active Staff" : filter === "inactive" ? "Inactive Staff" : "All Staff Records";
 
   return (
@@ -184,16 +195,25 @@ export default function StaffRecords({ filter = "all" }) {
                       </div>
                     </td>
                     <td className="p-4">
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-1 flex-wrap">
                         <Button size="sm" variant="outline" onClick={() => setPreviewStaff(s)}
                                 className="border-[#1a3c5a] text-[#1a3c5a] hover:bg-[#1a3c5a]/5"
                                 data-testid={`preview-${s.id}`}>
                           <Eye className="w-4 h-4 mr-1" /> View Docs
                         </Button>
-                        <Link to={`/add-staff/${s.id}`} className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Edit" data-testid={`edit-${s.id}`}>
-                          <Edit3 className="w-4 h-4" />
+                        <Link to={`/add-staff/${s.id}`}>
+                          <Button size="sm" variant="outline" data-testid={`edit-${s.id}`}>
+                            <Edit3 className="w-4 h-4 mr-1" /> Edit
+                          </Button>
                         </Link>
-                        <Link to={`/receipt/${s.id}`} target="_blank" className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Print" data-testid={`print-${s.id}`}>
+                        <Button size="sm" variant="outline"
+                                onClick={() => onToggleStatus(s)}
+                                className={s.status === "active" ? "border-rose-300 text-rose-600 hover:bg-rose-50" : "border-emerald-300 text-emerald-600 hover:bg-emerald-50"}
+                                data-testid={`toggle-status-${s.id}`}>
+                          {s.status === "active" ? <UserX className="w-4 h-4 mr-1" /> : <UserCheck className="w-4 h-4 mr-1" />}
+                          {s.status === "active" ? "Inactive" : "Activate"}
+                        </Button>
+                        <Link to={`/receipt/${s.id}`} target="_blank" className="p-2 rounded-lg hover:bg-slate-100 text-slate-600" title="Print Receipt" data-testid={`print-${s.id}`}>
                           <Printer className="w-4 h-4" />
                         </Link>
                         <button onClick={() => onDelete(s.id)} className="p-2 rounded-lg hover:bg-rose-50 text-rose-600" title="Delete" data-testid={`delete-${s.id}`}>

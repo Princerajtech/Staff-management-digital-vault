@@ -1,0 +1,59 @@
+{
+  "summary": "Iteration 5 E2E testing. Backend 65/65 PASS (unchanged from iter4). Frontend: WORKS — (a) /records Actions column now has labeled 'View Docs', 'Edit', and status-toggle 'Inactive/Activate' buttons + print icon + delete icon; (b) clicking 'Inactive' fires window.confirm, accepts, toast 'Status changed to inactive', row reloads with INACTIVE pill and button flips to 'Activate'; (c) Section 03 Original Document has a visible 'Upload scanned marksheet' card (data-testid='original-upload-marksheet') AND toggling 'Original Submitted' ON correctly enables the serial/notes inputs; (d) /receipt/:id renders ONE A4 page when emulate_media('print') + page.pdf(prefer_css_page_size=True) — count == 1. BROKEN — 3 CRITICAL gaps from the iter-5 spec: (1) AddStaff.onSubmit does NOT prompt window.confirm asking about Print Receipt — it just navigates to /records; (2) IssuedDocs 'Issue Document' dialog doc-type dropdown still renders ALL 5 hardcoded DOC_TYPES (AADHAAR/PAN/PASSBOOK/MARKSHEET/OTHER) for every staff instead of filtering to only docs the staff has submitted; (3) IssuedDocs has NO 'no-original-docs' banner (data-testid='no-original-docs') anywhere in the JSX — when a staff with no marksheet submitted is selected, the dialog shows the dropdown normally instead of an amber inline warning + hidden doc-type. The availableDocs(staff) helper is computed in IssuedDocs.jsx but is only consulted inside onIssue() (after submit), never used to filter the rendered dropdown or to show the inline banner.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "AddStaff (/app/frontend/src/pages/AddStaff.jsx, onSubmit ~L115-119)",
+        "issue": "Spec: after successful Save (create OR update) the page must call window.confirm asking 'Generate Print Receipt now?' — OK opens /receipt/:id in new tab, Cancel just navigates to /records. Current code: `const onSubmit = async (e) => { e.preventDefault(); const r = await saveCore(); if (r) nav('/records'); };` — there is NO window.confirm and NO window.open. Verified by registering page.on('dialog', ...) before clicking Save Staff — zero dialogs fired. Fix: after `const r = await saveCore(); if (r) { const sid = r.id; if (window.confirm('Generate Print Receipt now?')) window.open(`/receipt/${sid}`, '_blank'); nav('/records'); }`.",
+        "selector": "[data-testid='save-staff-btn']",
+        "priority": "CRITICAL"
+      },
+      {
+        "component": "IssuedDocs (/app/frontend/src/pages/IssuedDocs.jsx, Document Select ~L158-165)",
+        "issue": "Spec: doc-type dropdown should ONLY list docs the staff has submitted as original (currently just 'marksheet'). Current code maps the hardcoded const DOC_TYPES=['aadhaar','pan','passbook','marksheet','other'] regardless of staff. The `allowedDocs` array (computed correctly via availableDocs(selectedStaff)) is only checked in onIssue() — never used in the JSX dropdown. Fix: change `{DOC_TYPES.map((d) => <SelectItem key={d} value={d}>{d.toUpperCase()}</SelectItem>)}` → `{allowedDocs.map((d) => <SelectItem key={d} value={d}>{d.toUpperCase()}</SelectItem>)}`.",
+        "selector": "[data-testid='issue-doctype']",
+        "priority": "CRITICAL"
+      },
+      {
+        "component": "IssuedDocs Issue dialog (/app/frontend/src/pages/IssuedDocs.jsx ~L156-165)",
+        "issue": "Spec: when a staff with NO marksheet submitted is selected, dialog must show an amber inline banner 'No original documents submitted by this staff — you cannot issue any document' with data-testid='no-original-docs', and the doc-type dropdown must be HIDDEN. Current implementation has no such banner — the dropdown remains visible and the staff can still see/pick a doc-type; the empty-state is only surfaced as a transient toast.error after clicking Issue. Reproduce: created TEST_iter5_no_orig staff via POST /api/staff with original_docs.marksheet.submitted=false → open Issue Doc dialog → select that staff → banner element missing (querySelector('[data-testid=no-original-docs]') is null), doctype trigger still present. Fix: wrap the Document <Select> block in `{allowedDocs.length === 0 ? <div data-testid='no-original-docs' className='rounded-lg border border-amber-300 bg-amber-50 text-amber-800 p-3 text-sm'>No original documents submitted by this staff — you cannot issue any document</div> : <Select>…</Select>}`.",
+        "selector": "[data-testid='no-original-docs']",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/test_iteration2.py",
+    "/app/backend/tests/test_iteration3.py",
+    "/app/backend/tests/test_iteration4.py",
+    "/app/test_reports/pytest/iter5.xml"
+  ],
+  "action_items": [
+    "FIX CRITICAL #1 (AddStaff.jsx onSubmit): wrap nav('/records') with `if (window.confirm('Generate Print Receipt now?')) window.open(`/receipt/${r.id}`, '_blank');` using the id returned by saveCore() (saveCore already returns the staff record on both create and update).",
+    "FIX CRITICAL #2 (IssuedDocs.jsx): replace `DOC_TYPES.map(...)` in the Document SelectContent with `allowedDocs.map(...)`. Also reset form.doc_type when staff changes (currently a stale value can persist).",
+    "FIX CRITICAL #3 (IssuedDocs.jsx): render inline `<div data-testid='no-original-docs' className='rounded-lg border border-amber-300 bg-amber-50 text-amber-800 p-3 text-sm'>No original documents submitted by this staff — you cannot issue any document</div>` and hide the doc-type Select when allowedDocs.length === 0. Disable the 'Issue & Generate Receipt' button in that case for clearer UX."
+  ],
+  "critical_code_review_comments": [
+    "IssuedDocs.jsx: the helper availableDocs(staff) was added per the iter-5 spec, and the const allowedDocs is computed, but the JSX rendering still iterates the hardcoded DOC_TYPES — partial implementation; the intent is clear but the wiring is missing in only 1 place.",
+    "AddStaff.jsx: onSubmit is a one-liner that never references the saveCore() return value's id beyond the truthiness check — print-receipt prompt was simply never added.",
+    "StaffReceipt.jsx + IssueReceipt.jsx: index.css @media print rules with `.receipt-page { height: 297mm; padding: 4mm 6mm; overflow: hidden }` correctly forces ONE A4 page — verified via page.pdf(prefer_css_page_size=True) returning a single /Type /Page object.",
+    "IssuedDocs.jsx form.doc_type is never reset when staff_id changes — a user could pick a doc-type, then switch staff, and the stale value remains. After the dropdown-filter fix, also reset on staff change.",
+    "Inherited debt from prior iterations: server.py >700 lines; PATCH /api/staff still requires full body (the front-end works around it by spreading); CORS allow_origins='*' with credentials; JWT-in-query for file download; no brute-force lockout. None are iter-5 regressions but worth noting again."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "100% (65/65)",
+    "frontend": "55% — 4 of 7 iter-5 deliverables WORK (records labeled actions, status toggle, Section 03 upload card+toggle, single-page A4 receipt PDF); 3 of 7 BROKEN (save→print confirm prompt, dropdown filter, empty-state banner)"
+  },
+  "test_credentials": "admin@gardenia.com / Admin@123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Test created and immediately deleted (soft + permanent) one staff 'TEST_iter5_no_orig' to verify the missing empty-state banner. Existing canonical staff (XYZ GPS-5005 inactive, bngn GPS-5006 active) are untouched. Status of one of these was toggled inactive→active during testing but reverted to original.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 65 backend tests still PASS — no backend changes needed. The 3 remaining frontend bugs are all in just TWO files: AddStaff.jsx (1 line in onSubmit) and IssuedDocs.jsx (~5 lines: filter dropdown source + add inline banner). After main agent applies fixes, re-test by: (1) /add-staff → fill Full Name → Save Staff → expect window.confirm dialog → accept → expect /receipt/:id to open in new tab AND /records navigation; (2) /issued-docs → Issue Document → select 'bngn' (has marksheet) → expect doc-type dropdown shows ONLY MARKSHEET; (3) create a new staff with marksheet.submitted=false → /issued-docs → Issue Document → select that staff → expect [data-testid='no-original-docs'] amber banner visible AND [data-testid='issue-doctype'] dropdown HIDDEN. Single-page A4 print PDF (1 page) and labeled Edit + status-toggle buttons + Section 03 upload card + toggle-enables-serial ALL verified working — no need to retest those.",
+  "rca of the issue": "BUG #1 RCA: AddStaff onSubmit was left as the pre-iter5 navigation-only handler — the spec change to add a window.confirm + window.open was simply not implemented. Reproduction: navigate to /add-staff, fill required field, register page.on('dialog', ...) listener, click [data-testid='save-staff-btn'] → 0 dialogs captured → page silently navigates to /records. Mitigation: in onSubmit, after `const r = await saveCore();`, if (r) { if (window.confirm('Generate Print Receipt now?')) window.open(`/receipt/${r.id}`, '_blank'); nav('/records'); }. BUG #2 RCA: IssuedDocs.jsx defines const DOC_TYPES at the top of the file (a leftover from before the spec change) and the Document <Select> renders {DOC_TYPES.map(...)}. The new availableDocs(staff) helper and the local `const allowedDocs = availableDocs(selectedStaff)` are wired up to validation logic (onIssue blocks submit if doc_type not in allowedDocs) but the JSX was never switched to map allowedDocs. Mitigation: literally replace DOC_TYPES.map(...) with allowedDocs.map(...) in the SelectContent. BUG #3 RCA: the inline amber banner element (data-testid='no-original-docs') was never authored — there is no JSX block matching that selector anywhere in IssuedDocs.jsx, only a transient toast.error('This staff has not submitted any original documents…') fired on submit. Mitigation: render `{allowedDocs.length === 0 && <div data-testid='no-original-docs' className='rounded-lg border border-amber-300 bg-amber-50 text-amber-800 p-3 text-sm'>No original documents submitted by this staff — you cannot issue any document</div>}` between the Staff Select and the Document Select, and conditionally render the Document Select only when allowedDocs.length > 0."
+}

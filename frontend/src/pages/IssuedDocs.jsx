@@ -14,6 +14,14 @@ import { useAuth, hasPerm } from "@/context/AuthContext";
 
 const DOC_TYPES = ["aadhaar", "pan", "passbook", "marksheet", "other"];
 
+function availableDocs(staff) {
+  if (!staff) return [];
+  // Only marksheet is tracked as original-submitted; expand here if more originals added later.
+  const out = [];
+  if (staff.original_docs?.marksheet?.submitted) out.push("marksheet");
+  return out;
+}
+
 function durationFrom(iso) {
   if (!iso) return "—";
   const ms = Date.now() - new Date(iso).getTime();
@@ -31,7 +39,7 @@ export default function IssuedDocs() {
   const [returned, setReturned] = useState([]);
   const [staffOpts, setStaffOpts] = useState([]);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ staff_id: "", doc_type: "aadhaar", reason: "", expected_return: "", notes: "" });
+  const [form, setForm] = useState({ staff_id: "", doc_type: "", reason: "", expected_return: "", notes: "" });
 
   const load = async () => {
     try {
@@ -48,19 +56,31 @@ export default function IssuedDocs() {
     api.get("/staff").then((r) => setStaffOpts(r.data || [])).catch(() => {});
   }, []);
 
+  const selectedStaff = staffOpts.find((s) => s.id === form.staff_id);
+  const allowedDocs = availableDocs(selectedStaff);
+
   const onIssue = async () => {
     if (!form.staff_id || !form.reason || !form.expected_return) {
       toast.error("Staff, reason and expected return required"); return;
+    }
+    if (allowedDocs.length === 0) {
+      toast.error("This staff has not submitted any original documents — nothing to issue.");
+      return;
+    }
+    if (!allowedDocs.includes(form.doc_type)) {
+      toast.error("Select a document from the available list."); return;
     }
     try {
       const { data } = await api.post("/issued-docs", form);
       toast.success("Document issued — receipt ready");
       setOpen(false);
-      setForm({ staff_id: "", doc_type: "aadhaar", reason: "", expected_return: "", notes: "" });
+      resetForm();
       load();
       window.open(`/issue-receipt/${data.id}`, "_blank");
     } catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
+
+  const resetForm = () => setForm({ staff_id: "", doc_type: "", reason: "", expected_return: "", notes: "" });
 
   const onReturn = async (id) => {
     if (!hasPerm(user, "can_issue_docs")) { toast.error("Permission Not Granted: Contact Priyanshu Rajput"); return; }

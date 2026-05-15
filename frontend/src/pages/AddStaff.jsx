@@ -280,10 +280,12 @@ export default function AddStaff() {
         </div>
       </Section>
 
-      <Section n="03" title="Original Document Submitted" subtitle="Mark if Marksheet original is with the school + serial / roll number">
-        <div className="grid grid-cols-1 max-w-2xl">
+      <Section n="03" title="Original Document Submitted" subtitle="Mark if Marksheet original is with the school + serial / roll number + upload scanned copy">
+        <div className="grid grid-cols-1 max-w-3xl">
           {[{ key: "marksheet", label: "Marksheet", icon: GraduationCap }].map(({ key, label, icon: Icon }) => {
             const item = form.original_docs[key] || { submitted: false, serial_no: "", notes: "" };
+            const hasUploaded = !!form.documents[key];
+            const uploading = !!docUploading[key];
             return (
               <div key={key} className={`rounded-xl p-5 border-2 transition-all ${item.submitted ? "border-emerald-400 bg-emerald-50/40" : "border-slate-200 bg-slate-50/40"}`} data-testid={`original-${key}`}>
                 <div className="flex items-center justify-between mb-3">
@@ -296,7 +298,7 @@ export default function AddStaff() {
                     <Switch checked={item.submitted} onCheckedChange={(v) => setOrig(key, "submitted", v)} data-testid={`original-toggle-${key}`} />
                   </label>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
                   <Field label="Serial / Roll No">
                     <Input value={item.serial_no || ""} onChange={(e) => setOrig(key, "serial_no", e.target.value)}
                            disabled={!item.submitted} data-testid={`original-serial-${key}`} />
@@ -305,6 +307,17 @@ export default function AddStaff() {
                     <Input value={item.notes || ""} onChange={(e) => setOrig(key, "notes", e.target.value)}
                            disabled={!item.submitted} data-testid={`original-notes-${key}`} />
                   </Field>
+                </div>
+                <div>
+                  <Label className="text-[11px] uppercase tracking-[0.2em] text-slate-600 font-semibold">Scanned Copy (PDF / Image)</Label>
+                  <label className={`mt-2 flex items-center justify-center gap-2 cursor-pointer rounded-lg p-4 border-2 border-dashed transition ${hasUploaded ? "border-emerald-400 bg-emerald-50 text-emerald-700" : "border-slate-300 bg-white text-slate-500 hover:border-[#1a3c5a]/50"}`}
+                         data-testid={`original-upload-${key}`}>
+                    <input type="file" accept="application/pdf,image/*" className="hidden"
+                           onChange={(e) => uploadDoc(key, e.target.files?.[0])} />
+                    {uploading ? <span>Uploading…</span>
+                      : hasUploaded ? <><CheckCircle2 className="w-4 h-4" /> <span>Scanned Marksheet Uploaded — click to replace</span></>
+                      : <><FileText className="w-4 h-4" /> <span>Upload scanned marksheet (PDF / JPG / PNG)</span></>}
+                  </label>
                 </div>
               </div>
             );
