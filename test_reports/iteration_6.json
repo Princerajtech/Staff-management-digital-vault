@@ -1,0 +1,35 @@
+{
+  "summary": "Iteration 6 RETEST — all 3 critical gaps from iter-5 are FIXED and verified. Backend 65/65 still PASS (no regressions). Frontend: (1) AddStaff onSubmit now fires window.confirm — captured dialog message: 'Staff TEST_iter6_cancel_67968077 created successfully (GPS-5005). Generate Print Receipt now?'. CANCEL path: 1 dialog, 0 popups, page navigated to /records. ACCEPT path: 1 dialog, popup fired at https://erp-blueprint-hub.preview.emergentagent.com/receipt/f956e4c0-383f-4119-a7dd-71eceb672dff (matches /receipt/<uuid>). (2) IssuedDocs doc-type dropdown for staff 'bngn' (marksheet submitted) now renders ONLY 1 option ['MARKSHEET'] via allowedDocs.map — no banner shown. (3) IssuedDocs for staff 'XYZ' (no original docs) now renders the amber banner [data-testid='no-original-docs'] with exact text 'No original documents submitted by this staff — you cannot issue any document.' AND the doc-type Select is hidden (querySelector returned null). The 'Issue & Generate Receipt' click is correctly blocked (dialog stays open, toast.error fires). Regression: /records still shows 'View Docs', 'Edit', and 'Inactive/Activate' labeled buttons; Section 03 'Upload scanned marksheet' card [data-testid='original-upload-marksheet'] present. Receipt single-A4 page rendering was confirmed in iter-5 first run (CSS @media print rules unchanged this iteration).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/test_iteration2.py",
+    "/app/backend/tests/test_iteration3.py",
+    "/app/backend/tests/test_iteration4.py",
+    "/app/test_reports/pytest/iter6.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "AddStaff.jsx onSubmit (L115-125): Implementation correct — uses saveCore() return value's id, builds informative confirm message with full_name + staff_code, opens /receipt/${r.id} in new tab on accept, navigates to /records in both branches. Good UX.",
+    "IssuedDocs.jsx (L150): Staff Select onValueChange correctly resets form.doc_type to '' when staff changes — prevents stale doc_type after switching staff. Good.",
+    "IssuedDocs.jsx (L159-172): Conditional render is clean — banner shown only when selectedStaff truthy AND allowedDocs.length===0; otherwise Select with allowedDocs.map. The 'Issue & Generate Receipt' button is still always enabled though — consider disabling it when allowedDocs.length===0 for clearer affordance (currently relies on toast.error after click). Minor UX polish, not blocking.",
+    "Inherited tech debt (from prior iters, not iter-6 regressions): server.py >700 lines, CORS allow_origins='*' with credentials, JWT-in-query for file download, PATCH /api/staff requires full body, no brute-force lockout, duplicate GPS-code generation observed (TEST_iter6_accept got GPS-5006 while bngn already had GPS-5006) — staff_code generator likely uses count() rather than max(code)+1 and is racey under back-to-back POSTs."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "100% (65/65)",
+    "frontend": "100% — all 7 iter-6 retest items PASS: (a) cancel-path 1 dialog + nav records + no popup, (b) accept-path 1 dialog + popup to /receipt/<uuid> + nav records, (c) bngn shows only MARKSHEET option, (d) XYZ shows amber banner + hidden doctype + submit blocked, (e) records labeled buttons, (f) Section 03 upload card. Receipt single-page A4 print verified in iter-5 and the relevant CSS unchanged."
+  },
+  "test_credentials": "admin@gardenia.com / Admin@123 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created and cleaned up 2 temp staff during AddStaff confirm-dialog testing: TEST_iter6_cancel_67968077 and TEST_iter6_accept_67970545 — both soft-deleted and permanently deleted via DELETE /api/staff/{id}/permanent (200 OK each). Canonical staff bngn (GPS-5006, marksheet submitted) and XYZ (GPS-5005, marksheet NOT submitted) untouched.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iteration 6 is officially CLOSED — all 3 critical fixes verified. Captured dialog messages exactly match spec: 'Staff <name> <created|updated> successfully (<staff_code>). Generate Print Receipt now?'. Popup detection used `async with page.expect_popup()` wrapped around the Save click + page.on('dialog', ...) async handler. For future iterations, if AddStaff dialog text changes, update assertions on 'Generate Print Receipt now?' and 'GPS-' regex. Backend remains green at 65/65; staff_code generator quirk (duplicate codes for back-to-back inserts) noted as pre-existing tech debt — not blocking iter-6 closure.",
+  "rca of the issue": "No RCA needed — this is a successful retest after main agent applied the iter-5 fixes. All three previously-broken behaviors now match the spec exactly. Verification details: (1) page.on('dialog', handler) captured 1 dialog per save click with message containing both the spec phrase 'Generate Print Receipt now?' and the freshly-issued staff_code (GPS-5005 / GPS-5006). (2) On dialog.accept() Playwright correctly emitted a 'popup' event whose URL matched /receipt/<uuid>. (3) querySelector('[data-testid=no-original-docs]') returned the amber-styled <div> for staff XYZ and null for staff bngn — the conditional render in IssuedDocs.jsx L159 is correct."
+}

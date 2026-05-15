@@ -115,7 +115,13 @@ export default function AddStaff() {
   const onSubmit = async (e) => {
     e.preventDefault();
     const r = await saveCore();
-    if (r) nav("/records");
+    if (r) {
+      const wantReceipt = window.confirm(
+        `Staff ${r.full_name} ${staffId ? "updated" : "created"} successfully${r.staff_code ? ` (${r.staff_code})` : ""}.\n\nGenerate Print Receipt now?`
+      );
+      if (wantReceipt) window.open(`/receipt/${r.id}`, "_blank");
+      nav("/records");
+    }
   };
 
   const ensureStaff = async () => staffId || (await saveCore())?.id || null;

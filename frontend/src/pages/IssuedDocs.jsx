@@ -147,21 +147,29 @@ export default function IssuedDocs() {
             <div className="space-y-3">
               <div>
                 <Label className="text-xs uppercase tracking-wider text-slate-600">Staff</Label>
-                <Select value={form.staff_id} onValueChange={(v) => setForm({ ...form, staff_id: v })}>
+                <Select value={form.staff_id} onValueChange={(v) => setForm({ ...form, staff_id: v, doc_type: "" })}>
                   <SelectTrigger data-testid="issue-staff"><SelectValue placeholder="Select staff" /></SelectTrigger>
                   <SelectContent>
-                    {staffOpts.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} ({s.branch})</SelectItem>)}
+                    {staffOpts.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} ({s.branch}){s.staff_code ? ` · ${s.staff_code}` : ""}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label className="text-xs uppercase tracking-wider text-slate-600">Document</Label>
-                <Select value={form.doc_type} onValueChange={(v) => setForm({ ...form, doc_type: v })}>
-                  <SelectTrigger data-testid="issue-doctype"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {DOC_TYPES.map((d) => <SelectItem key={d} value={d}>{d.toUpperCase()}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <Label className="text-xs uppercase tracking-wider text-slate-600">Document (only originals submitted)</Label>
+                {selectedStaff && allowedDocs.length === 0 ? (
+                  <div data-testid="no-original-docs" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 p-3 text-sm">
+                    No original documents submitted by this staff — you cannot issue any document.
+                  </div>
+                ) : (
+                  <Select value={form.doc_type} onValueChange={(v) => setForm({ ...form, doc_type: v })} disabled={!selectedStaff}>
+                    <SelectTrigger data-testid="issue-doctype">
+                      <SelectValue placeholder={selectedStaff ? "Select document" : "Pick a staff first"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allowedDocs.map((d) => <SelectItem key={d} value={d}>{d.toUpperCase()}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
               <div>
                 <Label className="text-xs uppercase tracking-wider text-slate-600">Reason</Label>
